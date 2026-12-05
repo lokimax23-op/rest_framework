@@ -7,13 +7,17 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core import mail
 from django.test import TestCase, override_settings
+from django.utils.datastructures import MultiValueDict
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from .assignment_forms import AssignmentAnswerForm
 from .models import (
     AssignmentSubmission,
+    AssignmentSubmissionAttachment,
     Course,
     CourseAssignment,
     Enrollment,
@@ -502,6 +506,165 @@ class CourseAssignmentTests(TestCase):
         self.assertEqual(submission.feedback, '')
         self.assertIsNone(submission.graded_by)
 
+    def test_student_can_attach_and_download_submission_file(self):
+        force_login_verified(self.client, self.student)
+        response = self.client.post(
+            f'/courses/{self.course.pk}/assignments/{self.assignment.pk}/submit/',
+            {
+                'answer': 'My answer with a document.',
+                'attachments': [
+                    SimpleUploadedFile(
+                        '..\\answer.pdf',
+                        b'%PDF-1.7 sample answer',
+                        content_type='application/pdf',
+                    ),
+                ],
+            },
+        )
+        self.assertRedirects(
+            response,
+            f'/courses/{self.course.pk}/assignments/',
+            fetch_redirect_response=False,
+        )
+        submission = AssignmentSubmission.objects.get(
+            assignment=self.assignment,
+            student=self.profile,
+        )
+        attachment = submission.attachments.get()
+        self.assertEqual(attachment.file_name, 'answer.pdf')
+        self.assertEqual(attachment.file_data, b'%PDF-1.7 sample answer')
+
+        response = self.client.get(
+            f'/courses/{self.course.pk}/assignments/{self.assignment.pk}'
+            f'/submissions/{submission.pk}/files/{attachment.pk}/'
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(b''.join(response.streaming_content), attachment.file_data)
+        self.assertIn('attachment;', response['Content-Disposition'])
+        self.assertEqual(response['X-Content-Type-Options'], 'nosniff')
+
+    def test_other_enrolled_student_cannot_download_submission_file(self):
+        submission = AssignmentSubmission.objects.create(
+            assignment=self.assignment,
+            student=self.profile,
+            answer='Private answer',
+        )
+        attachment = AssignmentSubmissionAttachment.objects.create(
+            submission=submission,
+            file_name='answer.pdf',
+            file_size=4,
+            file_data=b'data',
+        )
+        other_user = get_user_model().objects.create_user(
+            username='otherstudent',
+            password='StudentPass!882',
+        )
+        other_profile = StudentProfile.objects.create(
+            user=other_user,
+            phone='08012340002',
+            gender=StudentProfile.Gender.MALE,
+        )
+        Enrollment.objects.create(student=other_profile, course=self.course)
+        force_login_verified(self.client, other_user)
+
+        response = self.client.get(
+            f'/courses/{self.course.pk}/assignments/{self.assignment.pk}'
+            f'/submissions/{submission.pk}/files/{attachment.pk}/'
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_answer_form_rejects_unsupported_and_oversized_attachments(self):
+        unsupported_form = AssignmentAnswerForm(
+            data={'answer': 'Answer'},
+            files=MultiValueDict(
+                {
+                    'attachments': [
+                        SimpleUploadedFile('script.exe', b'not executable')
+                    ]
+                }
+            ),
+        )
+        self.assertFalse(unsupported_form.is_valid())
+        self.assertIn('Unsupported file type', str(unsupported_form.errors))
+
+        oversized_form = AssignmentAnswerForm(
+            data={'answer': 'Answer'},
+            files=MultiValueDict(
+                {
+                    'attachments': [
+                        SimpleUploadedFile(
+                            'large.pdf',
+                            b'x' * (4 * 1024 * 1024 + 1),
+                        )
+                    ]
+                }
+            ),
+        )
+        self.assertFalse(oversized_form.is_valid())
+        self.assertIn('4 MB or smaller', str(oversized_form.errors))
+
+    def test_answer_form_enforces_file_count_and_combined_size_limits(self):
+        too_many_files_form = AssignmentAnswerForm(
+            data={'answer': 'Answer'},
+            files=MultiValueDict(
+                {
+                    'attachments': [
+                        SimpleUploadedFile(f'{index}.txt', b'x')
+                        for index in range(6)
+                    ]
+                }
+            ),
+        )
+        self.assertFalse(too_many_files_form.is_valid())
+        self.assertIn('no more than 5 files', str(too_many_files_form.errors))
+
+        too_large_total_form = AssignmentAnswerForm(
+            data={'answer': 'Answer'},
+            files=MultiValueDict(
+                {
+                    'attachments': [
+                        SimpleUploadedFile('first.pdf', b'x' * (2 * 1024 * 1024)),
+                        SimpleUploadedFile('second.pdf', b'x' * (2 * 1024 * 1024 + 1)),
+                    ]
+                }
+            ),
+        )
+        self.assertFalse(too_large_total_form.is_valid())
+        self.assertIn('total 4 MB or less', str(too_large_total_form.errors))
+
+    def test_updating_submission_keeps_files_unless_replaced(self):
+        submission = AssignmentSubmission.objects.create(
+            assignment=self.assignment,
+            student=self.profile,
+            answer='First answer',
+        )
+        attachment = AssignmentSubmissionAttachment.objects.create(
+            submission=submission,
+            file_name='answer.pdf',
+            file_size=4,
+            file_data=b'data',
+        )
+        force_login_verified(self.client, self.student)
+
+        self.client.post(
+            f'/courses/{self.course.pk}/assignments/{self.assignment.pk}/submit/',
+            {'answer': 'Updated answer'},
+        )
+        self.assertTrue(
+            AssignmentSubmissionAttachment.objects.filter(pk=attachment.pk).exists()
+        )
+
+        self.client.post(
+            f'/courses/{self.course.pk}/assignments/{self.assignment.pk}/submit/',
+            {
+                'answer': 'Updated with replacement',
+                'replace_attachments': 'on',
+            },
+        )
+        self.assertFalse(
+            AssignmentSubmissionAttachment.objects.filter(pk=attachment.pk).exists()
+        )
+
     def test_unenrolled_student_cannot_view_or_submit_assignments(self):
         unenrolled_user = get_user_model().objects.create_user(
             username='notenrolled',
@@ -565,6 +728,19 @@ class CourseAssignmentTests(TestCase):
             assignment=self.assignment,
             student=self.profile,
         )
+        attachment = AssignmentSubmissionAttachment.objects.create(
+            submission=submission,
+            file_name='answer.pdf',
+            file_size=4,
+            file_data=b'data',
+        )
+        response = self.client.get(
+            f'/courses/{self.course.pk}/assignments/{self.assignment.pk}'
+            f'/submissions/{submission.pk}/files/{attachment.pk}/'
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(b''.join(response.streaming_content), b'data')
+
         response = self.client.post(
             f'/courses/{self.course.pk}/assignments/{self.assignment.pk}'
             f'/submissions/{submission.pk}/grade/',
@@ -942,6 +1118,238 @@ class SubscriptionAndGoogleAuthTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertFalse(PortalSubscription.objects.exists())
+
+    @override_settings(
+        PAYSTACK_SECRET_KEY='sk_test_paystack',
+        PAYSTACK_PLAN_CODE='PLN_test',
+    )
+    @patch('resources_app.payments.urlopen')
+    def test_paystack_checkout_sends_user_agent_and_amount_with_plan(self, mock_urlopen):
+        mock_response = BytesIO(
+            json.dumps(
+                {
+                    'status': True,
+                    'data': {
+                        'authorization_url': 'https://checkout.paystack.com/test123',
+                        'access_code': 'acc_test123',
+                    },
+                }
+            ).encode()
+        )
+        mock_urlopen.return_value.__enter__.return_value = mock_response
+
+        response = self.client.post(
+            '/membership/checkout/',
+            {'provider': SubscriptionCheckout.Provider.PAYSTACK},
+        )
+
+        self.assertRedirects(
+            response,
+            'https://checkout.paystack.com/test123',
+            fetch_redirect_response=False,
+        )
+        sent_request = mock_urlopen.call_args.args[0]
+        headers = {k.lower(): v for k, v in sent_request.header_items()}
+        self.assertEqual(headers.get('user-agent'), 'HiiT-Learning-Hub/1.0')
+        self.assertEqual(headers.get('accept'), 'application/json')
+        payload = json.loads(sent_request.data.decode())
+        self.assertEqual(payload['amount'], 500_000)
+        self.assertEqual(payload['plan'], 'PLN_test')
+        self.assertEqual(payload['email'], self.user.email)
+        checkout = SubscriptionCheckout.objects.get()
+        self.assertEqual(checkout.provider_checkout_id, 'acc_test123')
+
+    @override_settings(
+        PAYSTACK_SECRET_KEY='sk_test_paystack',
+        PAYSTACK_PLAN_CODE='PLN_test',
+    )
+    @patch('resources_app.payments.urlopen')
+    def test_paystack_return_accepts_trxref_and_preserves_subscription_id(
+        self, mock_urlopen
+    ):
+        checkout = SubscriptionCheckout.objects.create(
+            user=self.user,
+            provider=SubscriptionCheckout.Provider.PAYSTACK,
+            reference='paystack-trxref-1',
+        )
+        PortalSubscription.objects.create(
+            user=self.user,
+            provider=PortalSubscription.Provider.PAYSTACK,
+            provider_subscription_id='SUB_existing',
+            provider_customer_id='CUS_existing',
+            status=PortalSubscription.Status.PAST_DUE,
+        )
+        mock_response = BytesIO(
+            json.dumps(
+                {
+                    'status': True,
+                    'data': {
+                        'reference': checkout.reference,
+                        'status': 'success',
+                        'amount': 500_000,
+                        'currency': 'NGN',
+                        'customer': {'email': self.user.email},
+                    },
+                }
+            ).encode()
+        )
+        mock_urlopen.return_value.__enter__.return_value = mock_response
+
+        response = self.client.get(
+            f'/membership/paystack/return/?trxref={checkout.reference}'
+        )
+
+        self.assertRedirects(response, '/membership/')
+        sent_request = mock_urlopen.call_args.args[0]
+        headers = {k.lower(): v for k, v in sent_request.header_items()}
+        self.assertEqual(headers.get('user-agent'), 'HiiT-Learning-Hub/1.0')
+        subscription = PortalSubscription.objects.get(user=self.user)
+        self.assertEqual(subscription.status, PortalSubscription.Status.ACTIVE)
+        self.assertEqual(subscription.provider_subscription_id, 'SUB_existing')
+        self.assertEqual(subscription.provider_customer_id, 'CUS_existing')
+        checkout.refresh_from_db()
+        self.assertEqual(checkout.status, SubscriptionCheckout.Status.SUCCEEDED)
+
+    @override_settings(
+        PAYSTACK_SECRET_KEY='sk_test_webhook',
+        PAYSTACK_PLAN_CODE='PLN_test',
+    )
+    def test_paystack_webhook_handles_subscription_create_and_bad_disable(self):
+        PortalSubscription.objects.create(
+            user=self.user,
+            provider=PortalSubscription.Provider.PAYSTACK,
+            provider_customer_id='CUS_123',
+            status=PortalSubscription.Status.ACTIVE,
+        )
+        create_payload = json.dumps(
+            {
+                'event': 'subscription.create',
+                'data': {
+                    'subscription_code': 'SUB_created_123',
+                    'status': 'active',
+                    'plan': {'plan_code': 'PLN_test'},
+                    'customer': {
+                        'customer_code': 'CUS_123',
+                        'email': self.user.email,
+                    },
+                },
+            }
+        ).encode()
+        create_sig = hmac.new(
+            b'sk_test_webhook', create_payload, hashlib.sha512
+        ).hexdigest()
+
+        response = self.client.post(
+            '/webhooks/paystack/',
+            data=create_payload,
+            content_type='application/json',
+            HTTP_X_PAYSTACK_SIGNATURE=create_sig,
+        )
+        self.assertEqual(response.status_code, 200)
+        subscription = PortalSubscription.objects.get(user=self.user)
+        self.assertEqual(subscription.provider_subscription_id, 'SUB_created_123')
+
+        bad_payload = json.dumps(
+            {'event': 'subscription.disable', 'data': None}
+        ).encode()
+        bad_sig = hmac.new(
+            b'sk_test_webhook', bad_payload, hashlib.sha512
+        ).hexdigest()
+        bad_response = self.client.post(
+            '/webhooks/paystack/',
+            data=bad_payload,
+            content_type='application/json',
+            HTTP_X_PAYSTACK_SIGNATURE=bad_sig,
+        )
+        self.assertEqual(bad_response.status_code, 400)
+
+    def test_checkout_requires_account_email(self):
+        self.user.email = ''
+        self.user.save(update_fields=['email'])
+
+        response = self.client.post(
+            '/membership/checkout/',
+            {'provider': SubscriptionCheckout.Provider.PAYSTACK},
+        )
+
+        self.assertRedirects(
+            response, '/membership/', fetch_redirect_response=False
+        )
+        self.assertEqual(SubscriptionCheckout.objects.count(), 0)
+        self.assertContains(
+            self.client.get('/membership/'),
+            'Add an email address to your account',
+        )
+
+    @override_settings(
+        STRIPE_SECRET_KEY='sk_test_stripe',
+        STRIPE_WEBHOOK_SECRET='whsec_test_secret',
+    )
+    @patch('resources_app.portal_views.stripe.Webhook.construct_event')
+    def test_stripe_webhook_handles_nested_invoice_and_ignores_empty_ids(
+        self, construct_event
+    ):
+        sub_with_id = PortalSubscription.objects.create(
+            user=self.user,
+            provider=PortalSubscription.Provider.STRIPE,
+            provider_subscription_id='sub_123',
+            status=PortalSubscription.Status.ACTIVE,
+        )
+        other_user = get_user_model().objects.create_user(
+            username='other_member',
+            email='other@example.com',
+            password='MemberPass!882',
+        )
+        sub_without_id = PortalSubscription.objects.create(
+            user=other_user,
+            provider=PortalSubscription.Provider.STRIPE,
+            provider_subscription_id='',
+            status=PortalSubscription.Status.ACTIVE,
+        )
+
+        class FakeEvent:
+            def __init__(self, event_type, obj):
+                self.type = event_type
+                self.data = type('Data', (), {'object': obj})()
+
+        construct_event.return_value = FakeEvent(
+            'invoice.payment_failed',
+            {'parent': {'subscription_details': {'subscription': 'sub_123'}}},
+        )
+        response = self.client.post(
+            '/webhooks/stripe/',
+            data=b'{}',
+            content_type='application/json',
+            HTTP_STRIPE_SIGNATURE='sig',
+        )
+        self.assertEqual(response.status_code, 200)
+        sub_with_id.refresh_from_db()
+        sub_without_id.refresh_from_db()
+        self.assertEqual(sub_with_id.status, PortalSubscription.Status.PAST_DUE)
+        self.assertEqual(sub_without_id.status, PortalSubscription.Status.ACTIVE)
+
+        construct_event.return_value = FakeEvent('invoice.payment_failed', {})
+        response = self.client.post(
+            '/webhooks/stripe/',
+            data=b'{}',
+            content_type='application/json',
+            HTTP_STRIPE_SIGNATURE='sig',
+        )
+        self.assertEqual(response.status_code, 200)
+        sub_without_id.refresh_from_db()
+        self.assertEqual(sub_without_id.status, PortalSubscription.Status.ACTIVE)
+
+        construct_event.return_value = FakeEvent(
+            'checkout.session.completed',
+            {'id': 'cs_test', 'metadata': {'checkout_id': 'not-an-int'}},
+        )
+        response = self.client.post(
+            '/webhooks/stripe/',
+            data=b'{}',
+            content_type='application/json',
+            HTTP_STRIPE_SIGNATURE='sig',
+        )
+        self.assertEqual(response.status_code, 200)
 
     def test_member_sees_active_plan_status(self):
         PortalSubscription.objects.create(

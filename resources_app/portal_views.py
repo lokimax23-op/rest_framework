@@ -30,6 +30,8 @@ from .email_auth import (
 )
 from .forms import NewsletterSubscriptionForm, StudentRegistrationForm
 from .models import (
+    ASSIGNMENT_ATTACHMENT_MAX_FILES,
+    ASSIGNMENT_ATTACHMENT_MAX_TOTAL_BYTES,
     AssignmentSubmission,
     AssignmentSubmissionAttachment,
     Course,
@@ -48,8 +50,11 @@ from .payments import (
     external_object_id,
     is_paystack_configured,
     is_stripe_configured,
+    is_verified_paystack_transaction,
     paystack_mode,
+    paystack_subscription_code,
     set_subscription_status_by_provider_id,
+    stripe_invoice_subscription_id,
     stripe_mode,
     valid_paystack_signature,
     verify_paystack_transaction,
@@ -233,7 +238,13 @@ def course_assignments(request, course_id):
                 'own_submission': own_submission,
                 'submissions': submissions if can_manage else [],
                 'answer_form': (
-                    AssignmentAnswerForm(instance=own_submission)
+                    AssignmentAnswerForm(
+                        initial={
+                            'answer': (
+                                own_submission.answer if own_submission else ''
+                            )
+                        }
+                    )
                     if profile and is_enrolled and not can_manage
                     else None
                 ),
@@ -299,10 +310,10 @@ def submit_assignment_answer(request, course_id, assignment_id):
     )
     if (
         kept_attachments.count() + len(attachments)
-        > settings.ASSIGNMENT_ATTACHMENT_MAX_FILES
+        > ASSIGNMENT_ATTACHMENT_MAX_FILES
         or sum(kept_attachments.values_list('file_size', flat=True))
         + sum(file.size for file in attachments)
-        > settings.ASSIGNMENT_ATTACHMENT_MAX_TOTAL_BYTES
+        > ASSIGNMENT_ATTACHMENT_MAX_TOTAL_BYTES
     ):
         messages.error(
             request,
@@ -515,6 +526,13 @@ def subscription_checkout(request):
         messages.info(request, 'You already have an active portal membership.')
         return redirect('subscription_manage')
 
+    if not (request.user.email or '').strip():
+        messages.error(
+            request,
+            'Add an email address to your account before starting checkout.',
+        )
+        return redirect('subscription_manage')
+
     checkout = SubscriptionCheckout.objects.create(
         user=request.user,
         provider=provider,
@@ -536,12 +554,18 @@ def subscription_checkout(request):
 
 @login_required
 def paystack_return(request):
-    reference = request.GET.get('reference', '').strip()
-    checkout = SubscriptionCheckout.objects.filter(
-        reference=reference,
-        user=request.user,
-        provider=SubscriptionCheckout.Provider.PAYSTACK,
-    ).first()
+    reference = (
+        request.GET.get('reference') or request.GET.get('trxref') or ''
+    ).strip()
+    checkout = (
+        SubscriptionCheckout.objects.filter(
+            reference=reference,
+            user=request.user,
+            provider=SubscriptionCheckout.Provider.PAYSTACK,
+        ).first()
+        if reference
+        else None
+    )
     if checkout is None:
         messages.error(request, 'We could not find that Paystack checkout.')
         return redirect('subscription_manage')
@@ -555,28 +579,18 @@ def paystack_return(request):
     customer_data = transaction.get('customer')
     if not isinstance(customer_data, dict):
         customer_data = {}
-    paid_correctly = (
-        transaction.get('reference') == checkout.reference
-        and transaction.get('status') == 'success'
-        and transaction.get('amount') == settings.PORTAL_SUBSCRIPTION_AMOUNT_KOBO
-        and str(transaction.get('currency', '')).upper() == 'NGN'
-        and str(customer_data.get('email', '')).lower() == request.user.email.lower()
-    )
-    if not paid_correctly:
+    if not is_verified_paystack_transaction(
+        transaction, checkout.reference, request.user.email
+    ):
         checkout.status = SubscriptionCheckout.Status.FAILED
         checkout.save(update_fields=['status'])
         messages.error(request, 'Payment is not confirmed for this account.')
         return redirect('subscription_manage')
 
-    subscription_data = transaction.get('subscription')
     activate_subscription(
         request.user,
         PortalSubscription.Provider.PAYSTACK,
-        subscription_id=(
-            subscription_data.get('subscription_code', '')
-            if isinstance(subscription_data, dict)
-            else ''
-        ),
+        subscription_id=paystack_subscription_code(transaction),
         customer_id=(
             customer_data.get('customer_code', '')
             if isinstance(customer_data, dict)
@@ -604,12 +618,17 @@ def stripe_return(request):
         return redirect('subscription_manage')
 
     metadata = session.metadata or {}
-    checkout = SubscriptionCheckout.objects.filter(
-        pk=metadata.get('checkout_id'),
-        provider_checkout_id=session.id,
-        user=request.user,
-        provider=SubscriptionCheckout.Provider.STRIPE,
-    ).first()
+    checkout_id = str(metadata.get('checkout_id', '')).strip()
+    checkout = (
+        SubscriptionCheckout.objects.filter(
+            pk=int(checkout_id),
+            provider_checkout_id=session.id,
+            user=request.user,
+            provider=SubscriptionCheckout.Provider.STRIPE,
+        ).first()
+        if checkout_id.isdigit()
+        else None
+    )
     if checkout is None:
         messages.error(request, 'This Stripe checkout does not belong to your account.')
         return redirect('subscription_manage')
@@ -618,7 +637,7 @@ def stripe_return(request):
         session.status != 'complete'
         or session.payment_status not in {'paid', 'no_payment_required'}
         or session.amount_total != settings.PORTAL_SUBSCRIPTION_AMOUNT_KOBO
-        or session.currency != 'ngn'
+        or str(session.currency or '').lower() != 'ngn'
     ):
         messages.info(request, 'Payment is still being confirmed by Stripe.')
         return redirect('subscription_manage')
@@ -635,6 +654,47 @@ def stripe_return(request):
     return redirect('subscription_manage')
 
 
+def _handle_paystack_subscription_create(data):
+    subscription_code = paystack_subscription_code(data)
+    if not subscription_code:
+        return
+    plan = data.get('plan')
+    if (
+        settings.PAYSTACK_PLAN_CODE
+        and isinstance(plan, dict)
+        and plan.get('plan_code')
+        and plan.get('plan_code') != settings.PAYSTACK_PLAN_CODE
+    ):
+        return
+    customer = data.get('customer')
+    if not isinstance(customer, dict):
+        customer = {}
+    customer_code = str(customer.get('customer_code', '') or '').strip()
+    customer_email = str(customer.get('email', '') or '').strip()
+    subscription = None
+    if customer_code:
+        subscription = PortalSubscription.objects.filter(
+            provider=PortalSubscription.Provider.PAYSTACK,
+            provider_customer_id=customer_code,
+        ).first()
+    if subscription is None and customer_email:
+        subscription = PortalSubscription.objects.filter(
+            provider=PortalSubscription.Provider.PAYSTACK,
+            user__email__iexact=customer_email,
+        ).first()
+    if subscription is None:
+        return
+    update_fields = ['provider_subscription_id']
+    subscription.provider_subscription_id = subscription_code
+    if customer_code and not subscription.provider_customer_id:
+        subscription.provider_customer_id = customer_code
+        update_fields.append('provider_customer_id')
+    if data.get('status') == 'active' and subscription.status != PortalSubscription.Status.ACTIVE:
+        subscription.status = PortalSubscription.Status.ACTIVE
+        update_fields.append('status')
+    subscription.save(update_fields=update_fields)
+
+
 @csrf_exempt
 @require_POST
 def paystack_webhook(request):
@@ -645,8 +705,9 @@ def paystack_webhook(request):
     except json.JSONDecodeError:
         return JsonResponse({'detail': 'Invalid JSON body.'}, status=400)
 
-    if event.get('event') == 'charge.success':
-        data = event.get('data', {})
+    data = event.get('data', {})
+    event_name = event.get('event')
+    if event_name == 'charge.success':
         if not isinstance(data, dict):
             return JsonResponse({'detail': 'Invalid Paystack event data.'}, status=400)
         checkout = SubscriptionCheckout.objects.filter(
@@ -656,39 +717,28 @@ def paystack_webhook(request):
         customer = data.get('customer', {})
         if not isinstance(customer, dict):
             customer = {}
-        if checkout and (
-            data.get('status') == 'success'
-            and data.get('amount') == settings.PORTAL_SUBSCRIPTION_AMOUNT_KOBO
-            and str(data.get('currency', '')).upper() == 'NGN'
-            and str(customer.get('email', '')).lower()
-            == checkout.user.email.lower()
+        if checkout and is_verified_paystack_transaction(
+            data, checkout.reference, checkout.user.email
         ):
-            subscription_data = data.get('subscription')
             activate_subscription(
                 checkout.user,
                 PortalSubscription.Provider.PAYSTACK,
-                subscription_id=(
-                    subscription_data.get('subscription_code', '')
-                    if isinstance(subscription_data, dict)
-                    else ''
-                ),
+                subscription_id=paystack_subscription_code(data),
                 customer_id=customer.get('customer_code', ''),
             )
             checkout.status = SubscriptionCheckout.Status.SUCCEEDED
             checkout.save(update_fields=['status'])
-    elif event.get('event') in {'invoice.payment_failed', 'invoice.payment_success'}:
-        data = event.get('data', {})
+    elif event_name == 'subscription.create':
         if not isinstance(data, dict):
             return JsonResponse({'detail': 'Invalid Paystack event data.'}, status=400)
-        subscription_data = data.get('subscription', {})
-        subscription_code = (
-            subscription_data.get('subscription_code', '')
-            if isinstance(subscription_data, dict)
-            else ''
-        )
+        _handle_paystack_subscription_create(data)
+    elif event_name in {'invoice.payment_failed', 'invoice.payment_success'}:
+        if not isinstance(data, dict):
+            return JsonResponse({'detail': 'Invalid Paystack event data.'}, status=400)
+        subscription_code = paystack_subscription_code(data)
         status = (
             PortalSubscription.Status.PAST_DUE
-            if event['event'] == 'invoice.payment_failed'
+            if event_name == 'invoice.payment_failed'
             else PortalSubscription.Status.ACTIVE
         )
         set_subscription_status_by_provider_id(
@@ -696,9 +746,10 @@ def paystack_webhook(request):
             subscription_code,
             status,
         )
-    elif event.get('event') == 'subscription.disable':
-        data = event.get('data', {})
-        subscription_code = data.get('subscription_code', '')
+    elif event_name == 'subscription.disable':
+        if not isinstance(data, dict):
+            return JsonResponse({'detail': 'Invalid Paystack event data.'}, status=400)
+        subscription_code = paystack_subscription_code(data)
         set_subscription_status_by_provider_id(
             PortalSubscription.Provider.PAYSTACK,
             subscription_code,
@@ -727,15 +778,20 @@ def stripe_webhook(request):
     if event.type == 'checkout.session.completed':
         session = event.data.object
         metadata = session.get('metadata') or {}
-        checkout = SubscriptionCheckout.objects.filter(
-            pk=metadata.get('checkout_id'),
-            provider_checkout_id=session.get('id'),
-            provider=SubscriptionCheckout.Provider.STRIPE,
-        ).select_related('user').first()
+        checkout_id = str(metadata.get('checkout_id', '')).strip()
+        checkout = (
+            SubscriptionCheckout.objects.filter(
+                pk=int(checkout_id),
+                provider_checkout_id=session.get('id'),
+                provider=SubscriptionCheckout.Provider.STRIPE,
+            ).select_related('user').first()
+            if checkout_id.isdigit()
+            else None
+        )
         if checkout and (
             session.get('payment_status') in {'paid', 'no_payment_required'}
             and session.get('amount_total') == settings.PORTAL_SUBSCRIPTION_AMOUNT_KOBO
-            and session.get('currency') == 'ngn'
+            and str(session.get('currency') or '').lower() == 'ngn'
         ):
             activate_subscription(
                 checkout.user,
@@ -746,18 +802,24 @@ def stripe_webhook(request):
             checkout.status = SubscriptionCheckout.Status.SUCCEEDED
             checkout.save(update_fields=['status'])
     elif event.type == 'invoice.payment_failed':
-        invoice = event.data.object
-        subscription_id = invoice.get('subscription')
-        PortalSubscription.objects.filter(
-            provider=PortalSubscription.Provider.STRIPE,
-            provider_subscription_id=str(subscription_id or ''),
-        ).update(status=PortalSubscription.Status.PAST_DUE)
+        set_subscription_status_by_provider_id(
+            PortalSubscription.Provider.STRIPE,
+            stripe_invoice_subscription_id(event.data.object),
+            PortalSubscription.Status.PAST_DUE,
+        )
+    elif event.type in {'invoice.paid', 'invoice.payment_succeeded'}:
+        set_subscription_status_by_provider_id(
+            PortalSubscription.Provider.STRIPE,
+            stripe_invoice_subscription_id(event.data.object),
+            PortalSubscription.Status.ACTIVE,
+        )
     elif event.type == 'customer.subscription.deleted':
         provider_subscription = event.data.object
-        PortalSubscription.objects.filter(
-            provider=PortalSubscription.Provider.STRIPE,
-            provider_subscription_id=str(provider_subscription.get('id', '')),
-        ).update(status=PortalSubscription.Status.CANCELED)
+        set_subscription_status_by_provider_id(
+            PortalSubscription.Provider.STRIPE,
+            external_object_id(provider_subscription),
+            PortalSubscription.Status.CANCELED,
+        )
     elif event.type == 'customer.subscription.updated':
         provider_subscription = event.data.object
         status_map = {
@@ -770,8 +832,9 @@ def stripe_webhook(request):
             status_map.get(raw_status) if isinstance(raw_status, str) else None
         )
         if subscription_status:
-            PortalSubscription.objects.filter(
-                provider=PortalSubscription.Provider.STRIPE,
-                provider_subscription_id=str(provider_subscription.get('id', '')),
-            ).update(status=subscription_status)
+            set_subscription_status_by_provider_id(
+                PortalSubscription.Provider.STRIPE,
+                external_object_id(provider_subscription),
+                subscription_status,
+            )
     return HttpResponse(status=200)

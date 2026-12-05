@@ -2,6 +2,10 @@ from django.conf import settings
 from django.db import models
 
 
+ASSIGNMENT_ATTACHMENT_MAX_FILE_BYTES = 4 * 1024 * 1024
+ASSIGNMENT_ATTACHMENT_MAX_FILES = 5
+ASSIGNMENT_ATTACHMENT_MAX_TOTAL_BYTES = 4 * 1024 * 1024
+
 
 class StudentProfile(models.Model):
     class Gender(models.TextChoices):
@@ -180,9 +184,7 @@ class AssignmentSubmissionAttachment(models.Model):
     )
     file_name = models.CharField(max_length=255)
     file_size = models.PositiveIntegerField()
-    file_data = models.BinaryField(
-        
-    )
+    file_data = models.BinaryField()
     uploaded_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
