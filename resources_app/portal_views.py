@@ -36,10 +36,14 @@ from .models import (
     AssignmentSubmissionAttachment,
     Course,
     CourseAssignment,
+    DemonVideo,
     Enrollment,
+    GameRepo,
+    InfernalTrack,
     LearningResource,
     NewsletterSubscription,
     PortalSubscription,
+    PulsePost,
     StudentProfile,
     SubscriptionCheckout,
 )
@@ -70,6 +74,18 @@ def portal_home(request):
             .annotate(learner_count=Count('enrollments'))
             .order_by('-learner_count', 'code')[:6]
         ),
+        'pulses': (
+            PulsePost.objects.filter(parent__isnull=True)
+            .select_related('author')
+            .prefetch_related('liked_by', 'reposted_by', 'replies')[:4]
+        ),
+        'videos': DemonVideo.objects.select_related('creator')[:4],
+        'repos': GameRepo.objects.select_related('owner').prefetch_related('starred_by')[:4],
+        'tracks': InfernalTrack.objects.select_related('artist')[:4],
+        'pulse_count': PulsePost.objects.filter(parent__isnull=True).count(),
+        'video_count': DemonVideo.objects.count(),
+        'repo_count': GameRepo.objects.count(),
+        'track_count': InfernalTrack.objects.count(),
         'course_count': Course.objects.count(),
         'student_count': StudentProfile.objects.count(),
         'resource_count': LearningResource.objects.count(),
@@ -119,7 +135,7 @@ def course_catalog(request):
     context = {
         'courses': courses,
         'search_query': search_query,
-        'page_title': 'HiiT Course Catalog',
+        'page_title': 'LokiSpace Guild Quests',
     }
     return render(request, 'portal/course_catalog.html', context)
 
@@ -140,13 +156,17 @@ def student_dashboard(request):
         Enrollment.objects.filter(student=profile)
         .select_related('course', 'course__instructor')
     )
+    user_pulses = PulsePost.objects.filter(author=request.user, parent__isnull=True)[:5]
+    starred_repos = request.user.starred_repos.select_related('owner')[:4]
     return render(
         request,
         'portal/dashboard.html',
         {
             'profile': profile,
             'enrollments': enrollments,
-            'page_title': 'Student Dashboard',
+            'user_pulses': user_pulses,
+            'starred_repos': starred_repos,
+            'page_title': 'LokiSpace Crypt',
         },
     )
 
@@ -486,7 +506,7 @@ def newsletter_subscribe(request):
     if not created and not subscription.is_active:
         subscription.is_active = True
         subscription.save(update_fields=['is_active'])
-    messages.success(request, 'You are subscribed to HiiT learning updates.')
+    messages.success(request, 'You are subscribed to LokiSpace hellfire dispatches.')
     return redirect('home')
 
 

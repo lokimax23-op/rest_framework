@@ -1,73 +1,135 @@
 {% extends 'portal/base.html' %}
-{% block title %}HiiT Student Course Management &amp; Resource Portal{% endblock %}
+{% block title %}LokiSpace — Dark Demon Creator &amp; Game Dev Nexus{% endblock %}
 {% block content %}
-<section class="hero">
+<section class="hero loki-hero">
+    <div class="hero-sigil-backdrop" aria-hidden="true">
+        <svg viewBox="0 0 200 200" stroke-width="1.4">
+            <circle cx="100" cy="100" r="88" stroke-dasharray="6 4" />
+            <circle cx="100" cy="100" r="66" />
+            <polygon points="100,14 174,142 26,142" />
+            <polygon points="100,186 26,58 174,58" />
+            <circle cx="100" cy="100" r="24" />
+        </svg>
+    </div>
     <div class="container hero-grid">
         <div>
-            <p class="eyebrow">HiiT Ikeja · Learn, build, grow</p>
-            <h1>Build your next skill, one course at a time.</h1>
-            <p class="subtitle">Find your course, connect with instructors and keep your study resources together in one learning hub.</p>
+            <p class="eyebrow">LokiSpace · Twitter × YouTube × GameForge × Spotify</p>
+            <h1>
+                <span class="glitch-title" data-text="Forge Games. Stream Chaos.">Forge Games. Stream Chaos.</span>
+                <br>Own the Abyss.
+            </h1>
+            <p class="subtitle">
+                LokiSpace fuses real-time dev dispatches, 60fps gameplay streams, open game-engine repositories, and dark-synth soundtracks into one obsidian demon command hub.
+            </p>
             <div class="cta-group">
-                <a class="primary-btn" href="{% url 'course_catalog' %}">Explore courses</a>
-                {% if user.is_authenticated %}
-                    <a class="secondary-btn" href="{% url 'student_dashboard' %}">My dashboard</a>
-                {% else %}
-                    <a class="secondary-btn" href="{% url 'register' %}">Join the portal</a>
-                {% endif %}
+                <a class="primary-btn" href="{% url 'pulse_feed' %}">Enter X-Pulse</a>
+                <a class="secondary-btn" href="{% url 'forge_hub' %}">Explore HellForge</a>
+                <a class="secondary-btn" href="{% url 'beats_hub' %}">Play BloodBeat</a>
             </div>
         </div>
-        <aside class="hero-card portal-snapshot">
-            <p class="eyebrow">Your learning hub</p>
-            <h2>Everything you need to move forward.</h2>
-            <p>Browse current programs, follow your enrollments and access learning resources shared by HiiT instructors.</p>
-            <a href="{% url 'course_catalog' %}" class="text-link">View the course catalog →</a>
+        <aside class="demon-panel tilt-card is-featured">
+            <p class="eyebrow">Nexus Live Telemetry</p>
+            <h2 style="font-family: var(--font-display); margin: 0 0 0.65rem;">Four Pillars. One Dark Realm.</h2>
+            <p class="muted-text" style="margin: 0 0 1rem;">
+                Post devlogs on X-Pulse, premiere shader breakdowns on DemonTube, ship builds on HellForge, and score your worlds in BloodBeat.
+            </p>
+            <div class="pulse-actions">
+                <span class="engine-pill">Vulkan / Godot / Rust</span>
+                <span class="version-pill">WebAudio Synth Ready</span>
+            </div>
+            <div class="card-footer">
+                <span>Press <kbd style="font-family: var(--font-mono);">Ctrl+K</kbd> to summon</span>
+                {% if user.is_authenticated %}
+                    <a class="text-link" href="{% url 'student_dashboard' %}">Open your Crypt →</a>
+                {% else %}
+                    <a class="text-link" href="{% url 'register' %}">Claim your handle →</a>
+                {% endif %}
+            </div>
         </aside>
     </div>
 </section>
 
-<section class="stats">
+<section class="pillar-strip">
     <div class="container stats-grid">
-        <div class="stat-box"><span class="stat-number">{{ student_count }}</span><span class="stat-label">Student profiles</span></div>
-        <div class="stat-box"><span class="stat-number">{{ course_count }}</span><span class="stat-label">Available courses</span></div>
-        <div class="stat-box"><span class="stat-number">{{ resource_count }}</span><span class="stat-label">Study resources</span></div>
+        <a class="stat-box reveal-up" href="{% url 'pulse_feed' %}">
+            <div>
+                <span class="stat-number">{{ pulse_count }}</span>
+                <span class="stat-label">X-Pulse Dispatches</span>
+            </div>
+            <span class="stat-badge">TWITTER</span>
+        </a>
+        <a class="stat-box reveal-up" href="{% url 'streams_hub' %}">
+            <div>
+                <span class="stat-number">{{ video_count }}</span>
+                <span class="stat-label">DemonTube Streams</span>
+            </div>
+            <span class="stat-badge">YOUTUBE</span>
+        </a>
+        <a class="stat-box reveal-up" href="{% url 'forge_hub' %}">
+            <div>
+                <span class="stat-number">{{ repo_count }}</span>
+                <span class="stat-label">HellForge Game Repos</span>
+            </div>
+            <span class="stat-badge">GITHUB</span>
+        </a>
+        <a class="stat-box reveal-up" href="{% url 'beats_hub' %}">
+            <div>
+                <span class="stat-number">{{ track_count }}</span>
+                <span class="stat-label">BloodBeat Soundtracks</span>
+            </div>
+            <span class="stat-badge">SPOTIFY</span>
+        </a>
     </div>
 </section>
 
 <section class="section">
     <div class="container">
         <div class="section-heading section-heading-row">
-            <div><p class="eyebrow">Learn by doing</p><h2>Find your next skill</h2></div>
-            <a class="text-link" href="{% url 'course_catalog' %}">Full catalog →</a>
+            <div>
+                <p class="eyebrow">X-Pulse · Real-Time Microblog</p>
+                <h2>Latest Abyss Dispatches</h2>
+            </div>
+            <a class="text-link" href="{% url 'pulse_feed' %}">Open full feed →</a>
         </div>
-        <div class="card-grid">
-            {% for course in courses %}
-            <article class="course-card course-card-live">
-                <div class="course-card-top">
-                    <span class="course-tag">{{ course.code }}</span>
-                    <span class="course-duration">{{ course.duration_weeks }} weeks</span>
+        <div class="nexus-grid">
+            {% for post in pulses %}
+            <article class="demon-panel tilt-card pulse-card reveal-up">
+                <div class="pulse-head">
+                    <div class="author-chip">
+                        <span class="demon-avatar">{{ post.author.username|first|upper }}</span>
+                        <div>
+                            <span class="author-name">{{ post.author.get_full_name|default:post.author.username }}</span>
+                            <span class="author-handle">@{{ post.author.username }} · {{ post.created_at|timesince }} ago</span>
+                        </div>
+                    </div>
+                    <a class="tag-chip" href="{% url 'pulse_feed' %}?tag={{ post.tag|urlencode }}">#{{ post.tag }}</a>
                 </div>
-                <h3>{{ course.title }}</h3>
-                <p>{{ course.description|truncatewords:20 }}</p>
-                <p class="course-instructor">
-                    {% if course.instructor %}
-                        Instructor · {{ course.instructor.get_full_name|default:course.instructor.username }}
+                <p class="pulse-body">{{ post.content }}</p>
+                <div class="pulse-actions">
+                    {% if user.is_authenticated %}
+                    <button
+                        class="action-chip-btn js-action-toggle {% if user in post.liked_by.all %}is-active{% endif %}"
+                        type="button"
+                        data-url="{% url 'pulse_toggle_like' post.pk %}"
+                    >
+                        <span>♥</span>
+                        <span class="js-action-count">{{ post.likes_count }}</span>
+                    </button>
+                    <button
+                        class="action-chip-btn js-action-toggle {% if user in post.reposted_by.all %}is-active{% endif %}"
+                        type="button"
+                        data-url="{% url 'pulse_toggle_repost' post.pk %}"
+                    >
+                        <span>↻</span>
+                        <span class="js-action-count">{{ post.reposts_count }}</span>
+                    </button>
                     {% else %}
-                        Instructor · To be announced
+                    <a class="action-chip-btn" href="{% url 'login' %}">♥ {{ post.likes_count }}</a>
+                    <a class="action-chip-btn" href="{% url 'login' %}">↻ {{ post.reposts_count }}</a>
                     {% endif %}
-                </p>
-                <div class="card-footer">
-                    <span>
-                        {% if course.learner_count %}
-                            {{ course.learner_count }} learner{{ course.learner_count|pluralize }}
-                        {% else %}
-                            Be the first to enroll
-                        {% endif %}
-                    </span>
-                    <a href="{% url 'course_catalog' %}?q={{ course.code|urlencode }}">Explore course →</a>
+                    <a class="action-chip-btn" href="{% url 'pulse_feed' %}">💬 {{ post.replies.count }}</a>
                 </div>
             </article>
-            {% empty %}
-            <div class="empty-state"><h3>Courses are coming soon</h3><p>Check back here when HiiT Ikeja publishes its next programs.</p></div>
             {% endfor %}
         </div>
     </div>
@@ -75,38 +137,175 @@
 
 <section class="section alt-bg">
     <div class="container">
-        <div class="section-heading"><p class="eyebrow">Learning library</p><h2>Recently shared resources</h2></div>
-        <div class="resource-list">
-            {% for resource in resources %}
-            <article class="resource-item">
-                <div><span class="resource-category">{{ resource.category }}</span><h3>{{ resource.title }}</h3></div>
-                <p>{{ resource.description|truncatechars:140 }}</p>
-                <small>Shared by {{ resource.author.get_full_name|default:resource.author.username }}</small>
+        <div class="section-heading section-heading-row">
+            <div>
+                <p class="eyebrow">DemonTube · Trailers &amp; Devlogs</p>
+                <h2>Featured Video Broadcasts</h2>
+            </div>
+            <a class="text-link" href="{% url 'streams_hub' %}">Browse all streams →</a>
+        </div>
+        <div class="card-grid">
+            {% for video in videos %}
+            <article class="demon-panel tilt-card video-card reveal-up">
+                <div
+                    class="video-thumb js-watch-video"
+                    role="button"
+                    tabindex="0"
+                    data-watch-url="{% url 'stream_watch' video.pk %}"
+                    data-title="{{ video.title }}"
+                    data-description="{{ video.description }}"
+                    data-video-url="{{ video.video_url }}"
+                    data-accent="{{ video.accent_color }}"
+                    data-creator="{{ video.creator.get_full_name|default:video.creator.username }}"
+                    data-category="{{ video.category }}"
+                    data-views="{{ video.views_count }}"
+                >
+                    <span class="video-category-badge">{{ video.category }}</span>
+                    <div class="video-play-orb" aria-hidden="true">▶</div>
+                    <span class="video-duration">{{ video.duration_label }}</span>
+                </div>
+                <h3>{{ video.title }}</h3>
+                <p class="muted-text">{{ video.description|truncatewords:18 }}</p>
+                <div class="card-footer">
+                    <span>@{{ video.creator.username }}</span>
+                    <span class="js-video-views">{{ video.views_count }} views</span>
+                </div>
             </article>
-            {% empty %}
-            <div class="empty-state"><p>No learning resources have been shared yet.</p></div>
             {% endfor %}
         </div>
     </div>
 </section>
 
 <section class="section">
-    <div class="container membership-callout">
-        <div>
-            <p class="eyebrow">HiiT Plus</p>
-            <h2>Get more from your learning journey</h2>
-            <p>Join the monthly member community for ₦{{ subscription_price_ngn }} per month. Course enrollment remains available separately.</p>
-            <a class="primary-btn" href="{% url 'subscription_manage' %}">View membership</a>
+    <div class="container">
+        <div class="section-heading section-heading-row">
+            <div>
+                <p class="eyebrow">HellForge · Game Developer Repositories</p>
+                <h2>Trending Engines &amp; Shaders</h2>
+            </div>
+            <a class="text-link" href="{% url 'forge_hub' %}">Inspect all repos →</a>
         </div>
-        <form method="post" action="{% url 'newsletter_subscribe' %}" class="newsletter-form">
+        <div class="nexus-grid">
+            {% for repo in repos %}
+            <article class="demon-panel tilt-card repo-card reveal-up">
+                <div class="repo-meta-row">
+                    <span class="engine-pill">{{ repo.engine }} · {{ repo.language }}</span>
+                    <span class="version-pill">{{ repo.version }}</span>
+                </div>
+                <h3><a href="{% url 'forge_repo_detail' repo.slug %}" style="color: inherit; text-decoration: none;">{{ repo.owner.username }}/{{ repo.slug }}</a></h3>
+                <p class="muted-text">{{ repo.tagline }}</p>
+                <div class="card-footer">
+                    <div class="pulse-actions">
+                        {% if user.is_authenticated %}
+                        <button
+                            class="action-chip-btn js-action-toggle {% if user in repo.starred_by.all %}is-active{% endif %}"
+                            type="button"
+                            data-url="{% url 'forge_repo_star' repo.slug %}"
+                        >
+                            <span>★</span>
+                            <span class="js-action-count">{{ repo.stars_count }}</span>
+                        </button>
+                        {% else %}
+                        <a class="action-chip-btn" href="{% url 'login' %}">★ {{ repo.stars_count }}</a>
+                        {% endif %}
+                        <span class="action-chip-btn">⑂ {{ repo.forks_count }}</span>
+                    </div>
+                    <a class="text-link" href="{% url 'forge_repo_detail' repo.slug %}">View source →</a>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section class="section alt-bg">
+    <div class="container">
+        <div class="section-heading section-heading-row">
+            <div>
+                <p class="eyebrow">BloodBeat · Dark Synth &amp; Boss OSTs</p>
+                <h2>Instant WebAudio Soundtracks</h2>
+            </div>
+            <a class="text-link" href="{% url 'beats_hub' %}">Open BloodBeat →</a>
+        </div>
+        <div class="nexus-grid">
+            {% for track in tracks %}
+            <article class="demon-panel tilt-card track-card js-track-card reveal-up" data-track-id="{{ track.pk }}">
+                <div class="track-left">
+                    <button
+                        class="track-play-btn js-play-track"
+                        type="button"
+                        data-track-id="{{ track.pk }}"
+                        data-play-url="{% url 'beat_play' track.pk %}"
+                        aria-label="Play {{ track.title }}"
+                    >▶</button>
+                    <div style="min-width: 0;">
+                        <p class="track-title">{{ track.title }}</p>
+                        <p class="track-sub">{{ track.artist.get_full_name|default:track.artist.username }} · {{ track.genre }} · {{ track.bpm }} BPM</p>
+                    </div>
+                </div>
+                <div style="text-align: right;">
+                    <span class="version-pill">{{ track.duration_formatted }}</span>
+                    <div class="track-sub js-track-plays">{{ track.plays_count }} plays</div>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <div class="section-heading section-heading-row">
+            <div>
+                <p class="eyebrow">Guild Training · {{ student_count }} Demon Engineers · {{ course_count }} Quests · {{ resource_count }} Scrolls</p>
+                <h2>Active Developer Quests</h2>
+            </div>
+            <a class="text-link" href="{% url 'course_catalog' %}">All Guild Quests →</a>
+        </div>
+        <div class="card-grid">
+            {% for course in courses %}
+            <article class="demon-panel tilt-card course-card reveal-up">
+                <div class="course-card-top">
+                    <span class="course-tag">{{ course.code }}</span>
+                    <span class="version-pill">{{ course.duration_weeks }} weeks</span>
+                </div>
+                <h3>{{ course.title }}</h3>
+                <p class="muted-text">{{ course.description|truncatewords:20 }}</p>
+                <div class="card-footer">
+                    <span>
+                        {% if course.learner_count %}
+                            {{ course.learner_count }} initiate{{ course.learner_count|pluralize }}
+                        {% else %}
+                            Be the first to enroll
+                        {% endif %}
+                    </span>
+                    <a class="text-link" href="{% url 'course_catalog' %}?q={{ course.code|urlencode }}">Explore quest →</a>
+                </div>
+            </article>
+            {% empty %}
+            <div class="empty-state"><h3>Quests forging soon</h3></div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section class="section alt-bg">
+    <div class="container membership-callout">
+        <div class="demon-panel is-featured">
+            <p class="eyebrow">Covenant Pro</p>
+            <h2 style="font-family: var(--font-display); margin: 0 0 0.65rem;">Ascend with LokiSpace Pro</h2>
+            <p class="muted-text">Unlock priority HellForge CI runners, lossless BloodBeat stems, and creator badge perks for ₦{{ subscription_price_ngn }} / month.</p>
+            <a class="primary-btn" href="{% url 'subscription_manage' %}">Activate Covenant</a>
+        </div>
+        <form method="post" action="{% url 'newsletter_subscribe' %}" class="demon-panel newsletter-form">
             {% csrf_token %}
-            <p class="eyebrow">Stay in the loop</p>
-            <h3>Get free learning updates</h3>
-            <p>Occasional course announcements and study tips from HiiT Ikeja.</p>
+            <p class="eyebrow">Hellfire Dispatch</p>
+            <h3 style="margin: 0; font-family: var(--font-display);">Subscribe to patch notes &amp; drops</h3>
+            <p class="muted-text" style="margin: 0;">Weekly shaders, game jam alerts, and OST releases straight from the abyss.</p>
             <label class="visually-hidden" for="newsletterEmail">Email address</label>
             <div class="newsletter-input-row">
-                <input id="newsletterEmail" type="email" name="email" placeholder="you@example.com" autocomplete="email" required>
-                <button class="primary-btn" type="submit">Subscribe free</button>
+                <input id="newsletterEmail" type="email" name="email" placeholder="demon@lokispace.dev" autocomplete="email" required>
+                <button class="primary-btn" type="submit">Subscribe</button>
             </div>
         </form>
     </div>

@@ -4,16 +4,29 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="HiiT Ikeja student course and learning resource portal">
+    <meta name="description" content="LokiSpace — Dark-demon creator nexus uniting X-Pulse, DemonTube streams, HellForge game dev repos, and BloodBeat audio.">
     <meta name="csrf-token" content="{{ csrf_token }}">
-    <title>{% block title %}HiiT Learning Hub{% endblock %} | HiiT Ikeja</title>
-    <link rel="stylesheet" href="{% static 'restapp/styles.css' %}">
-    <link rel="stylesheet" href="{% static 'portal/cdl.css' %}">
+    <title>{% block title %}LokiSpace{% endblock %} | LokiSpace</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'portal/lokispace.css' %}">
 </head>
-<body data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}">
-    <header class="site-header cdl-navbar">
+<body class="lokispace-body" data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}">
+    <canvas id="demonCanvas" aria-hidden="true"></canvas>
+
+    <header class="site-header loki-navbar">
         <div class="container nav-wrap">
-            <a class="brand" href="{% url 'home' %}">HiiT Learning Hub</a>
+            <a class="brand-lockup" href="{% url 'home' %}">
+                <span class="brand-sigil" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 4l3 5-2 7 6 4 6-4-2-7 3-5-4 3h-6z" />
+                        <path d="M9 12l3 3 3-3" />
+                    </svg>
+                </span>
+                <span class="brand-text">LokiSpace</span>
+            </a>
+
             <button
                 class="nav-menu-toggle"
                 type="button"
@@ -24,22 +37,34 @@
                 <span class="nav-menu-icon" aria-hidden="true"></span>
                 <span class="nav-menu-label">Menu</span>
             </button>
+
             <nav class="nav" id="main-navigation" aria-label="Main navigation">
-                <a href="{% url 'course_catalog' %}">Course Catalog</a>
+                <a class="nav-link {% if request.resolver_match.url_name == 'home' %}is-active{% endif %}" href="{% url 'home' %}">Nexus</a>
+                <a class="nav-link {% if request.resolver_match.url_name == 'pulse_feed' %}is-active{% endif %}" href="{% url 'pulse_feed' %}">X-Pulse <span class="nav-pill-tag">X</span></a>
+                <a class="nav-link {% if request.resolver_match.url_name == 'streams_hub' %}is-active{% endif %}" href="{% url 'streams_hub' %}">DemonTube <span class="nav-pill-tag">YT</span></a>
+                <a class="nav-link {% if request.resolver_match.url_name == 'forge_hub' or request.resolver_match.url_name == 'forge_repo_detail' %}is-active{% endif %}" href="{% url 'forge_hub' %}">HellForge <span class="nav-pill-tag">DEV</span></a>
+                <a class="nav-link {% if request.resolver_match.url_name == 'beats_hub' %}is-active{% endif %}" href="{% url 'beats_hub' %}">BloodBeat <span class="nav-pill-tag">OST</span></a>
+                <a class="nav-link {% if request.resolver_match.url_name == 'course_catalog' %}is-active{% endif %}" href="{% url 'course_catalog' %}">Guild Quests</a>
+                <a class="nav-link {% if request.resolver_match.url_name == 'subscription_manage' %}is-active{% endif %}" href="{% url 'subscription_manage' %}">Covenant Pro</a>
+            </nav>
+
+            <div class="nav-actions">
+                <button class="cmd-trigger js-open-palette" type="button" title="Summon command palette">
+                    <span>Summon</span>
+                    <span>Ctrl+K</span>
+                </button>
                 {% if user.is_authenticated %}
-                    <a href="{% url 'student_dashboard' %}">My Dashboard</a>
-                    <a href="{% url 'subscription_manage' %}">Membership</a>
-                    {% if user.is_staff %}<a href="{% url 'admin:index' %}">Admin</a>{% endif %}
+                    <a class="nav-cta" href="{% url 'student_dashboard' %}">Crypt</a>
+                    {% if user.is_staff %}<a class="ghost-btn" href="{% url 'admin:index' %}">Admin</a>{% endif %}
                     <form method="post" action="{% url 'logout' %}" class="logout-form">
                         {% csrf_token %}
                         <button class="btn-logout" type="submit">Logout</button>
                     </form>
                 {% else %}
-                    <a href="{% url 'subscription_manage' %}">Membership</a>
-                    <a href="{% url 'login' %}">Log in</a>
-                    <a class="nav-cta" href="{% url 'register' %}">Create account</a>
+                    <a class="ghost-btn" href="{% url 'login' %}">Log in</a>
+                    <a class="nav-cta" href="{% url 'register' %}">Join Pact</a>
                 {% endif %}
-            </nav>
+            </div>
         </div>
     </header>
 
@@ -57,13 +82,83 @@
 
     <footer class="site-footer">
         <div class="container footer-wrap">
-            <p>HiiT Student Course Management &amp; Resource Portal · Ikeja</p>
+            <p><strong>LokiSpace</strong> · Dark Demon Social × Video × Game Forge × Audio Nexus</p>
             <div class="footer-links">
-                <a href="{% url 'course_catalog' %}">Browse courses</a>
+                <a href="{% url 'pulse_feed' %}">X-Pulse</a>
+                <a href="{% url 'streams_hub' %}">DemonTube</a>
+                <a href="{% url 'forge_hub' %}">HellForge</a>
+                <a href="{% url 'beats_hub' %}">BloodBeat</a>
+                <a href="{% url 'course_catalog' %}">Guild Quests</a>
                 <a href="{% url 'subscription_manage' %}">Membership</a>
             </div>
         </div>
     </footer>
+
+    {% if player_tracks %}
+    {{ player_tracks|json_script:"bloodbeatTracksData" }}
+    <aside class="bloodbeat-deck" id="bloodbeatDeck" aria-label="BloodBeat persistent audio player">
+        <div class="deck-track-info">
+            <div class="deck-cover" aria-hidden="true"><span></span></div>
+            <div style="min-width: 0;">
+                <div class="deck-title">{{ player_tracks.0.title }}</div>
+                <div class="deck-artist">{{ player_tracks.0.artist }} · {{ player_tracks.0.bpm }} BPM</div>
+            </div>
+        </div>
+        <div class="deck-center">
+            <div class="deck-controls">
+                <button class="deck-btn js-deck-prev" type="button" aria-label="Previous track">⏮</button>
+                <button class="deck-btn deck-play js-deck-play" type="button" aria-label="Play or pause">▶</button>
+                <button class="deck-btn js-deck-next" type="button" aria-label="Next track">⏭</button>
+            </div>
+            <div class="deck-progress-row">
+                <span class="js-deck-elapsed">0:00</span>
+                <input class="deck-seek js-deck-seek" type="range" min="0" max="{{ player_tracks.0.duration_seconds }}" value="0" aria-label="Track progress">
+                <span class="js-deck-duration">{{ player_tracks.0.duration_formatted }}</span>
+            </div>
+        </div>
+        <div class="deck-right">
+            <div class="deck-eq" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <input class="js-deck-volume" type="range" min="0" max="1" step="0.05" value="0.35" style="width: 82px;" aria-label="Volume">
+            <a class="ghost-btn" href="{% url 'beats_hub' %}">Queue</a>
+        </div>
+    </aside>
+    {% endif %}
+
+    <div class="loki-modal" id="theaterModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="theaterTitle">
+        <div class="loki-modal-card">
+            <div class="section-heading-row" style="margin-bottom: 0.75rem;">
+                <div>
+                    <p class="eyebrow" id="theaterMeta">DemonTube Theater</p>
+                    <h2 id="theaterTitle" style="margin: 0; font-family: var(--font-display);">Stream</h2>
+                </div>
+                <button class="ghost-btn js-close-theater" type="button">Close ✕</button>
+            </div>
+            <div class="theater-stage" id="theaterStage"></div>
+            <p class="muted-text" id="theaterDesc" style="margin: 0;"></p>
+        </div>
+    </div>
+
+    <div class="loki-modal" id="commandPaletteModal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="LokiSpace quick summon">
+        <div class="loki-modal-card palette-card">
+            <div class="section-heading-row" style="margin-bottom: 0.75rem;">
+                <p class="eyebrow" style="margin: 0;">LokiSpace Summon Palette</p>
+                <button class="ghost-btn js-close-palette" type="button">Esc</button>
+            </div>
+            <input id="commandPaletteInput" type="search" placeholder="Jump to X-Pulse, DemonTube, HellForge, BloodBeat, Covenant Pro...">
+            <div class="palette-links">
+                <a class="palette-item" href="{% url 'home' %}"><span>Nexus Command Hub</span><span>/</span></a>
+                <a class="palette-item" href="{% url 'pulse_feed' %}"><span>X-Pulse Micro-Feed (Twitter)</span><span>/pulse/</span></a>
+                <a class="palette-item" href="{% url 'streams_hub' %}"><span>DemonTube Trailers & Devlogs (YouTube)</span><span>/streams/</span></a>
+                <a class="palette-item" href="{% url 'forge_hub' %}"><span>HellForge Game Dev Repos (GitHub)</span><span>/forge/</span></a>
+                <a class="palette-item" href="{% url 'beats_hub' %}"><span>BloodBeat OST & Synth Player (Spotify)</span><span>/beats/</span></a>
+                <a class="palette-item" href="{% url 'course_catalog' %}"><span>Guild Quests & Training</span><span>/courses/</span></a>
+                <a class="palette-item" href="{% url 'subscription_manage' %}"><span>Covenant Pro Membership</span><span>/membership/</span></a>
+            </div>
+        </div>
+    </div>
+
     <script src="{% static 'portal/portal.js' %}" defer></script>
 </body>
 </html>

@@ -3,25 +3,25 @@
 {% block content %}
 <section class="page-banner">
     <div class="container">
-        <p class="eyebrow">HiiT Plus membership</p>
-        <h1>Keep your learning momentum</h1>
+        <p class="eyebrow">LokiSpace Covenant Pro</p>
+        <h1 class="glitch-title" data-text="Fuel the Abyss">Fuel the Abyss</h1>
         <p class="subtitle">Choose a monthly membership provider. Course catalog access and course enrollment remain separate.</p>
     </div>
 </section>
 <section class="section">
     <div class="container subscription-layout">
-        <article class="subscription-plan">
+        <article class="subscription-plan demon-panel is-featured">
             <p class="eyebrow">Monthly plan</p>
-            <h2>HiiT Plus</h2>
+            <h2 style="font-family: var(--font-display); margin: 0;">LokiSpace Covenant Pro</h2>
             <p class="subscription-price">₦{{ subscription_price_ngn }}<span>/ month</span></p>
             <ul>
-                <li>Member learning updates</li>
-                <li>Study and career resources</li>
+                <li>Priority HellForge build badges &amp; creator highlights</li>
+                <li>Lossless BloodBeat synth stems &amp; DemonTube perks</li>
                 <li>Cancel recurring billing through your payment provider</li>
             </ul>
         </article>
 
-        <div class="subscription-action">
+        <div class="subscription-action demon-panel">
             {% if subscription and subscription.status == 'active' %}
                 <div class="subscription-status active">
                     <p class="eyebrow">Membership status</p>
@@ -30,7 +30,7 @@
                 </div>
             {% else %}
                 <h2>Choose a secure checkout</h2>
-                <p>Recurring billing is processed by the payment provider. HiiT does not store card details.</p>
+                <p class="muted-text">Recurring billing is processed by the payment provider. LokiSpace does not store card details.</p>
                 {% if paystack_configured %}
                     <form method="post" action="{% url 'subscription_checkout' %}">
                         {% csrf_token %}

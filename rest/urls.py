@@ -21,12 +21,52 @@ from django.conf import settings
 from django.conf.urls.static import static
 
 from resources_app import auth_views as portal_auth_views
+from resources_app import nexus_views
 from resources_app.login_forms import StudentAuthenticationForm
 from resources_app import portal_views
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', portal_views.portal_home, name='home'),
+    path('pulse/', nexus_views.pulse_feed, name='pulse_feed'),
+    path(
+        'pulse/<int:post_id>/reply/',
+        nexus_views.pulse_reply,
+        name='pulse_reply',
+    ),
+    path(
+        'pulse/<int:post_id>/like/',
+        nexus_views.pulse_toggle_like,
+        name='pulse_toggle_like',
+    ),
+    path(
+        'pulse/<int:post_id>/repost/',
+        nexus_views.pulse_toggle_repost,
+        name='pulse_toggle_repost',
+    ),
+    path('streams/', nexus_views.streams_hub, name='streams_hub'),
+    path(
+        'streams/<int:video_id>/watch/',
+        nexus_views.stream_watch,
+        name='stream_watch',
+    ),
+    path('forge/', nexus_views.forge_hub, name='forge_hub'),
+    path(
+        'forge/<slug:slug>/',
+        nexus_views.forge_repo_detail,
+        name='forge_repo_detail',
+    ),
+    path(
+        'forge/<slug:slug>/star/',
+        nexus_views.forge_repo_star,
+        name='forge_repo_star',
+    ),
+    path('beats/', nexus_views.beats_hub, name='beats_hub'),
+    path(
+        'beats/<int:track_id>/play/',
+        nexus_views.beat_play,
+        name='beat_play',
+    ),
     path('courses/', portal_views.course_catalog, name='course_catalog'),
     path(
         'courses/<int:course_id>/enroll/',

@@ -4,10 +4,14 @@ from .models import (
     AssignmentSubmission,
     Course,
     CourseAssignment,
+    DemonVideo,
     Enrollment,
+    GameRepo,
+    InfernalTrack,
     LearningResource,
     NewsletterSubscription,
     PortalSubscription,
+    PulsePost,
     StudentProfile,
     SubscriptionCheckout,
 )
@@ -96,3 +100,31 @@ class SubscriptionCheckoutAdmin(admin.ModelAdmin):
     list_filter = ('provider', 'status', 'created_at')
     search_fields = ('user__username', 'user__email', 'reference')
     readonly_fields = ('reference', 'provider_checkout_id', 'created_at')
+
+
+@admin.register(PulsePost)
+class PulsePostAdmin(admin.ModelAdmin):
+    list_display = ('author', 'tag', 'likes_count', 'reposts_count', 'created_at')
+    list_filter = ('tag', 'created_at')
+    search_fields = ('author__username', 'content', 'tag')
+
+
+@admin.register(DemonVideo)
+class DemonVideoAdmin(admin.ModelAdmin):
+    list_display = ('title', 'creator', 'category', 'views_count', 'created_at')
+    list_filter = ('category', 'created_at')
+    search_fields = ('title', 'description', 'creator__username')
+
+
+@admin.register(GameRepo)
+class GameRepoAdmin(admin.ModelAdmin):
+    list_display = ('name', 'owner', 'engine', 'language', 'version', 'stars_count')
+    list_filter = ('engine', 'language')
+    search_fields = ('name', 'slug', 'tagline', 'owner__username')
+
+
+@admin.register(InfernalTrack)
+class InfernalTrackAdmin(admin.ModelAdmin):
+    list_display = ('title', 'artist', 'album', 'genre', 'bpm', 'plays_count')
+    list_filter = ('genre', 'synth_preset')
+    search_fields = ('title', 'album', 'artist__username')

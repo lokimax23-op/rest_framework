@@ -28,7 +28,7 @@ class LoginFlowTests(TestCase):
         self.assertEqual(mail.outbox[0].to, ['student@example.com'])
         self.assertEqual(
             mail.outbox[0].subject,
-            'Your HiiT login verification code',
+            'Your LokiSpace login verification code',
         )
 
     @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
@@ -53,7 +53,7 @@ class LoginFlowTests(TestCase):
         response = self.client.get('/accounts/signup/')
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Create your student account')
+        self.assertContains(response, 'Create your LokiSpace account')
         self.assertContains(response, 'name="gender"')
         self.assertContains(response, 'name="password1"')
 

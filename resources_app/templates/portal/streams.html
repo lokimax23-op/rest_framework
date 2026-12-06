@@ -1,0 +1,75 @@
+{% extends 'portal/base.html' %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+<section class="page-banner">
+    <div class="container">
+        <p class="eyebrow">DemonTube · Game Trailers &amp; Devlogs</p>
+        <h1 class="glitch-title" data-text="Infernal Streams">Infernal Streams</h1>
+        <p class="subtitle">Watch 60fps shader breakdowns, boss-fight captures, and live synth jams inside the DemonTube theater.</p>
+    </div>
+</section>
+<section class="section">
+    <div class="container">
+        <div class="section-heading-row" style="margin-bottom: 1.5rem;">
+            <div class="pulse-actions">
+                <a class="tag-chip {% if not active_category %}is-active{% endif %}" href="{% url 'streams_hub' %}">All Streams</a>
+                {% for category in categories %}
+                <a class="tag-chip {% if active_category == category %}is-active{% endif %}" href="{% url 'streams_hub' %}?category={{ category|urlencode }}">{{ category }}</a>
+                {% endfor %}
+            </div>
+            <form class="search-form" method="get" action="{% url 'streams_hub' %}" style="margin: 0; min-width: min(360px, 100%);">
+                <input type="search" name="q" value="{{ search_query }}" placeholder="Search trailers or devlogs...">
+                <button class="secondary-btn" type="submit">Search</button>
+            </form>
+        </div>
+
+        <div class="card-grid" style="margin-bottom: 2.5rem;">
+            {% for video in videos %}
+            <article class="demon-panel tilt-card video-card reveal-up">
+                <div
+                    class="video-thumb js-watch-video"
+                    role="button"
+                    tabindex="0"
+                    data-watch-url="{% url 'stream_watch' video.pk %}"
+                    data-title="{{ video.title }}"
+                    data-description="{{ video.description }}"
+                    data-video-url="{{ video.video_url }}"
+                    data-accent="{{ video.accent_color }}"
+                    data-creator="{{ video.creator.get_full_name|default:video.creator.username }}"
+                    data-category="{{ video.category }}"
+                    data-views="{{ video.views_count }}"
+                >
+                    <span class="video-category-badge">{{ video.category }}</span>
+                    <div class="video-play-orb" aria-hidden="true">▶</div>
+                    <span class="video-duration">{{ video.duration_label }}</span>
+                </div>
+                <h3>{{ video.title }}</h3>
+                <p class="muted-text">{{ video.description|truncatewords:22 }}</p>
+                <div class="card-footer">
+                    <span>@{{ video.creator.username }}</span>
+                    <span class="js-video-views">{{ video.views_count }} views</span>
+                </div>
+            </article>
+            {% empty %}
+            <div class="empty-state"><h3>No streams published yet</h3></div>
+            {% endfor %}
+        </div>
+
+        {% if user.is_authenticated %}
+        <form method="post" class="demon-panel portal-form" style="max-width: 680px;">
+            {% csrf_token %}
+            <p class="eyebrow">Upload Broadcast</p>
+            <h2 style="font-family: var(--font-display); margin: 0;">Publish a DemonTube Stream</h2>
+            {% for field in form %}
+            <div class="form-field">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+            </div>
+            {% endfor %}
+            <button class="primary-btn" type="submit">Publish Stream</button>
+        </form>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

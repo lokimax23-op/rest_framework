@@ -1,0 +1,112 @@
+{% extends 'portal/base.html' %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+<section class="page-banner">
+    <div class="container">
+        <p class="eyebrow">X-Pulse · Microblogging Stream</p>
+        <h1 class="glitch-title" data-text="Abyssal Feed">Abyssal Feed</h1>
+        <p class="subtitle">Broadcast devlogs, shader breakthroughs, release pings, and threads across LokiSpace.</p>
+    </div>
+</section>
+<section class="section">
+    <div class="container pulse-feed-layout">
+        <div class="pulse-stack">
+            {% if user.is_authenticated %}
+            <form method="post" class="demon-panel portal-form is-featured">
+                {% csrf_token %}
+                <p class="eyebrow">New Pulse</p>
+                {% for field in form %}
+                <div class="form-field">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+                </div>
+                {% endfor %}
+                <button class="primary-btn" type="submit">Broadcast Pulse</button>
+            </form>
+            {% else %}
+            <div class="demon-panel">
+                <p class="muted-text" style="margin: 0 0 0.75rem;">Sign in to broadcast posts, spark likes, repost builds, or reply to threads.</p>
+                <a class="primary-btn" href="{% url 'login' %}">Log in to post</a>
+            </div>
+            {% endif %}
+
+            <form class="search-form" method="get" action="{% url 'pulse_feed' %}">
+                <input type="search" name="q" value="{{ search_query }}" placeholder="Search posts, #tags, or @handles...">
+                <button class="secondary-btn" type="submit">Filter</button>
+            </form>
+
+            {% for post in posts %}
+            <article class="demon-panel tilt-card pulse-card reveal-up">
+                <div class="pulse-head">
+                    <div class="author-chip">
+                        <span class="demon-avatar">{{ post.author.username|first|upper }}</span>
+                        <div>
+                            <span class="author-name">{{ post.author.get_full_name|default:post.author.username }}</span>
+                            <span class="author-handle">@{{ post.author.username }} · {{ post.created_at|timesince }} ago</span>
+                        </div>
+                    </div>
+                    <a class="tag-chip" href="{% url 'pulse_feed' %}?tag={{ post.tag|urlencode }}">#{{ post.tag }}</a>
+                </div>
+                <p class="pulse-body">{{ post.content }}</p>
+                <div class="pulse-actions">
+                    {% if user.is_authenticated %}
+                    <button
+                        class="action-chip-btn js-action-toggle {% if user in post.liked_by.all %}is-active{% endif %}"
+                        type="button"
+                        data-url="{% url 'pulse_toggle_like' post.pk %}"
+                    >
+                        <span>♥</span>
+                        <span class="js-action-count">{{ post.likes_count }}</span>
+                    </button>
+                    <button
+                        class="action-chip-btn js-action-toggle {% if user in post.reposted_by.all %}is-active{% endif %}"
+                        type="button"
+                        data-url="{% url 'pulse_toggle_repost' post.pk %}"
+                    >
+                        <span>↻</span>
+                        <span class="js-action-count">{{ post.reposts_count }}</span>
+                    </button>
+                    {% else %}
+                    <a class="action-chip-btn" href="{% url 'login' %}">♥ {{ post.likes_count }}</a>
+                    <a class="action-chip-btn" href="{% url 'login' %}">↻ {{ post.reposts_count }}</a>
+                    {% endif %}
+                    <span class="action-chip-btn">💬 {{ post.replies.count }}</span>
+                </div>
+
+                {% if post.replies.all or user.is_authenticated %}
+                <div class="reply-thread">
+                    {% for reply in post.replies.all %}
+                    <div class="reply-item">
+                        <strong>@{{ reply.author.username }}</strong> · <span class="muted-text">{{ reply.created_at|timesince }} ago</span>
+                        <div>{{ reply.content }}</div>
+                    </div>
+                    {% endfor %}
+                    {% if user.is_authenticated %}
+                    <form method="post" action="{% url 'pulse_reply' post.pk %}" style="display: flex; gap: 0.5rem;">
+                        {% csrf_token %}
+                        <input type="text" name="content" placeholder="Reply to @{{ post.author.username }}..." maxlength="500" required>
+                        <button class="ghost-btn" type="submit">Reply</button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </article>
+            {% empty %}
+            <div class="empty-state"><h3>No pulses match that filter</h3></div>
+            {% endfor %}
+        </div>
+
+        <aside class="demon-panel">
+            <p class="eyebrow">Trending Sigils</p>
+            <h2 style="font-family: var(--font-display); margin: 0 0 0.85rem;">Active Tags</h2>
+            <div class="pulse-actions">
+                <a class="tag-chip {% if not active_tag %}is-active{% endif %}" href="{% url 'pulse_feed' %}">All</a>
+                {% for tag in trending_tags %}
+                <a class="tag-chip {% if active_tag == tag %}is-active{% endif %}" href="{% url 'pulse_feed' %}?tag={{ tag|urlencode }}">#{{ tag }}</a>
+                {% endfor %}
+            </div>
+        </aside>
+    </div>
+</section>
+{% endblock %}

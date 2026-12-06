@@ -20,10 +20,14 @@ from .models import (
     AssignmentSubmissionAttachment,
     Course,
     CourseAssignment,
+    DemonVideo,
     Enrollment,
+    GameRepo,
+    InfernalTrack,
     LearningResource,
     NewsletterSubscription,
     PortalSubscription,
+    PulsePost,
     StudentProfile,
     SubscriptionCheckout,
 )
@@ -154,8 +158,8 @@ class StudentPortalTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Python Foundations')
-        self.assertContains(response, 'Available courses')
-        self.assertContains(response, 'HiiT Learning Hub')
+        self.assertContains(response, 'Active Developer Quests')
+        self.assertContains(response, 'LokiSpace')
 
     def test_starter_courses_are_loaded_by_migration(self):
         expected_codes = {'WEB101', 'PYT101', 'UIX101', 'DBA101', 'CYB101', 'DSA101'}
@@ -171,7 +175,7 @@ class StudentPortalTests(TestCase):
 
         response = self.client.get('/')
 
-        self.assertContains(response, '1 learner')
+        self.assertContains(response, '1 initiate')
 
     def test_catalog_search_renders_matching_course(self):
         response = self.client.get('/courses/?q=python')
@@ -246,7 +250,7 @@ class StudentPortalTests(TestCase):
         self.assertRedirects(response, '/dashboard/', fetch_redirect_response=False)
         self.assertEqual(len(mail.outbox), 2)
         self.assertEqual(mail.outbox[1].to, ['ada@example.com'])
-        self.assertEqual(mail.outbox[1].subject, 'HiiT account login alert')
+        self.assertEqual(mail.outbox[1].subject, 'LokiSpace account login alert')
         self.assertEqual(self.client.get('/dashboard/').status_code, 200)
 
         response = self.client.post('/accounts/logout/')
@@ -317,8 +321,8 @@ class StudentPortalTests(TestCase):
         self.assertEqual(len(mail.outbox), 2)
         self.assertEqual(mail.outbox[0].to, ['new@example.com'])
         self.assertEqual(mail.outbox[1].to, ['new@example.com'])
-        self.assertEqual(mail.outbox[1].subject, 'HiiT account signup alert')
-        self.assertIn('A signup to your HiiT account', mail.outbox[1].body)
+        self.assertEqual(mail.outbox[1].subject, 'LokiSpace account signup alert')
+        self.assertIn('A signup to your LokiSpace account', mail.outbox[1].body)
 
         email_body = str(mail.outbox[0].body)
         verification_urls = re.findall(r'http://testserver\S+', email_body)
@@ -1362,3 +1366,108 @@ class SubscriptionAndGoogleAuthTests(TestCase):
 
         self.assertContains(response, 'You’re subscribed')
         self.assertContains(response, 'Active through Stripe')
+
+
+class LokiSpaceNexusTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='demondev',
+            email='demondev@lokispace.dev',
+            password='DemonPass!882',
+        )
+
+    def test_homepage_renders_all_four_lokispace_pillars_and_audio_deck(self):
+        response = self.client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'LokiSpace')
+        self.assertContains(response, 'X-Pulse')
+        self.assertContains(response, 'DemonTube')
+        self.assertContains(response, 'HellForge')
+        self.assertContains(response, 'BloodBeat')
+        self.assertContains(response, 'id="bloodbeatDeck"')
+
+    def test_xpulse_feed_post_like_repost_and_reply(self):
+        force_login_verified(self.client, self.user)
+
+        create_res = self.client.post(
+            '/pulse/',
+            {'content': 'Compiled vulkan blood-fog shader.', 'tag': '#Vulkan'},
+        )
+        self.assertRedirects(create_res, '/pulse/')
+        post = PulsePost.objects.get(author=self.user)
+        self.assertEqual(post.tag, 'vulkan')
+
+        like_res = self.client.post(
+            f'/pulse/{post.pk}/like/',
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(like_res.status_code, 200)
+        self.assertEqual(like_res.json(), {'liked': True, 'count': 1})
+
+        repost_res = self.client.post(
+            f'/pulse/{post.pk}/repost/',
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(repost_res.status_code, 200)
+        self.assertEqual(repost_res.json(), {'reposted': True, 'count': 1})
+
+        reply_res = self.client.post(
+            f'/pulse/{post.pk}/reply/',
+            {'content': 'Drop the HLSL snippet on HellForge!'},
+        )
+        self.assertRedirects(reply_res, '/pulse/')
+        self.assertEqual(post.replies.count(), 1)
+
+    def test_demontube_streams_and_watch_counter(self):
+        video = DemonVideo.objects.first()
+        self.assertIsNotNone(video)
+        initial_views = video.views_count
+
+        page = self.client.get('/streams/')
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, video.title)
+
+        watch_res = self.client.post(f'/streams/{video.pk}/watch/')
+        self.assertEqual(watch_res.status_code, 200)
+        self.assertEqual(watch_res.json()['views_count'], initial_views + 1)
+
+    def test_hellforge_create_detail_and_star_toggle(self):
+        force_login_verified(self.client, self.user)
+
+        res = self.client.post(
+            '/forge/',
+            {
+                'name': 'Demonic Parry Kit',
+                'tagline': 'Tight frame-data parry system',
+                'engine': 'Godot 4',
+                'language': 'GDScript',
+                'version': 'v0.1.0',
+                'readme_snippet': 'Parry framework readme',
+                'code_snippet': 'func parry(): pass',
+            },
+        )
+        repo = GameRepo.objects.get(name='Demonic Parry Kit')
+        self.assertRedirects(res, f'/forge/{repo.slug}/')
+        self.assertContains(self.client.get(f'/forge/{repo.slug}/'), 'func parry(): pass')
+
+        star_res = self.client.post(
+            f'/forge/{repo.slug}/star/',
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(star_res.status_code, 200)
+        self.assertEqual(star_res.json(), {'starred': True, 'count': 1})
+
+    def test_bloodbeat_hub_and_play_counter(self):
+        track = InfernalTrack.objects.first()
+        self.assertIsNotNone(track)
+        initial_plays = track.plays_count
+
+        page = self.client.get('/beats/')
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, track.title)
+
+        play_res = self.client.post(f'/beats/{track.pk}/play/')
+        self.assertEqual(play_res.status_code, 200)
+        self.assertEqual(play_res.json()['plays_count'], initial_plays + 1)
+        self.assertEqual(play_res.json()['synth_preset'], track.synth_preset)

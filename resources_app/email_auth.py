@@ -29,10 +29,10 @@ def send_signup_verification(request, user):
         reverse('verify_email', kwargs={'uidb64': uid, 'token': token})
     )
     sent = send_mail(
-        'Verify your HiiT student account',
+        'Verify your LokiSpace account',
         (
             f'Hello {user.get_username()},\n\n'
-            'Verify your email address to activate your HiiT student account:\n'
+            'Verify your email address to activate your LokiSpace account:\n'
             f'{verification_url}\n\n'
             'If you did not create this account, you can ignore this email.'
         ),
@@ -47,12 +47,12 @@ def send_signup_verification(request, user):
 def send_account_activity_notification(user, activity):
     try:
         sent = send_mail(
-            f'HiiT account {activity} alert',
+            f'LokiSpace account {activity} alert',
             (
                 f'Hello {user.get_username()},\n\n'
-                f'A {activity} to your HiiT account was recorded on '
+                f'A {activity} to your LokiSpace account was recorded on '
                 f'{timezone.localtime():%Y-%m-%d %H:%M %Z}.\n\n'
-                'If you did not perform this action, please contact the HiiT '
+                'If you did not perform this action, please contact the LokiSpace '
                 'portal administrator.'
             ),
             settings.DEFAULT_FROM_EMAIL,
@@ -90,9 +90,9 @@ def issue_login_code(request, user):
     request.session['email_2fa_delivery_error'] = ''
     try:
         sent = send_mail(
-            'Your HiiT login verification code',
+            'Your LokiSpace login verification code',
             (
-                f'Your HiiT login verification code is {code}.\n\n'
+                f'Your LokiSpace login verification code is {code}.\n\n'
                 'It expires in 10 minutes. If you did not try to sign in, '
                 'you can ignore this email.'
             ),

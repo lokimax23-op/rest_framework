@@ -8,7 +8,7 @@ from resources_app.models import LearningResource
 from restapp.models import Category, Menu
 from restapp.serializers import CategorySerializer, MenuSerializer
 
-PROJECT_NAME = 'HiiT Student Course Management & Resource Portal'
+PROJECT_NAME = 'LokiSpace'
 
 
 def portal_home(request):

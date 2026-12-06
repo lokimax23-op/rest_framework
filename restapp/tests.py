@@ -5,14 +5,14 @@ class CategoryApiTests(APITestCase):
     def test_home_route_returns_portal_html(self):
         response = self.client.get('/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertContains(response, 'HiiT Learning Hub')
+        self.assertContains(response, 'LokiSpace')
 
     def test_api_root_returns_project_info(self):
         response = self.client.get('/api/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
             response.data['project'],
-            'HiiT Student Course Management & Resource Portal',
+            'LokiSpace',
         )
 
     def test_get_categories_returns_empty_list_initially(self):

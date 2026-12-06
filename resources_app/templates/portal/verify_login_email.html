@@ -2,8 +2,8 @@
 {% block title %}{{ page_title }}{% endblock %}
 {% block content %}
 <section class="auth-section">
-    <div class="auth-card">
-        <p class="eyebrow">Two-step verification</p>
+    <div class="auth-card demon-panel is-featured">
+        <p class="eyebrow">Blood-Seal Verification</p>
         <h1>Check your email</h1>
         <p class="muted-text">Enter the six-digit login code sent to your email address. Codes expire after 10 minutes.</p>
         {% if delivery_error %}<p class="field-error">{{ delivery_error }}</p>{% endif %}
@@ -15,13 +15,13 @@
             </div>
             <button class="primary-btn form-submit" type="submit">Verify and continue</button>
         </form>
-        <form method="post" class="portal-form">
+        <form method="post" class="portal-form" style="margin-top: 0.75rem;">
             {% csrf_token %}
             <button class="secondary-btn form-submit" type="submit" name="action" value="resend">Send a new code</button>
         </form>
-        <form method="post" action="{% url 'logout' %}" class="portal-form">
+        <form method="post" action="{% url 'logout' %}" class="portal-form" style="margin-top: 0.75rem;">
             {% csrf_token %}
-            <button class="secondary-btn form-submit" type="submit">Cancel and sign out</button>
+            <button class="ghost-btn form-submit" type="submit">Cancel and sign out</button>
         </form>
     </div>
 </section>

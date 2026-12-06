@@ -1,0 +1,46 @@
+{% extends 'portal/base.html' %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+<section class="page-banner">
+    <div class="container">
+        <p class="eyebrow">HellForge Repository · {{ repo.engine }}</p>
+        <h1 style="margin-bottom: 0.5rem;">{{ repo.owner.username }} / {{ repo.slug }}</h1>
+        <p class="subtitle" style="margin-bottom: 1rem;">{{ repo.tagline }}</p>
+        <div class="pulse-actions">
+            <span class="engine-pill">{{ repo.language }}</span>
+            <span class="version-pill">{{ repo.version }}</span>
+            {% if user.is_authenticated %}
+            <button
+                class="action-chip-btn js-action-toggle {% if is_starred %}is-active{% endif %}"
+                type="button"
+                data-url="{% url 'forge_repo_star' repo.slug %}"
+            >
+                <span>★ Star</span>
+                <span class="js-action-count">{{ repo.stars_count }}</span>
+            </button>
+            {% else %}
+            <a class="action-chip-btn" href="{% url 'login' %}">★ {{ repo.stars_count }}</a>
+            {% endif %}
+            <span class="action-chip-btn">⑂ {{ repo.forks_count }} forks</span>
+        </div>
+    </div>
+</section>
+<section class="section">
+    <div class="container" style="display: grid; gap: 1.5rem;">
+        <article class="demon-panel is-featured">
+            <p class="eyebrow">README.md</p>
+            <h2 style="font-family: var(--font-display); margin: 0 0 0.75rem;">{{ repo.name }}</h2>
+            <div class="muted-text">{{ repo.readme_snippet|linebreaks }}</div>
+        </article>
+        {% if repo.code_snippet %}
+        <article class="demon-panel">
+            <p class="eyebrow">Core Source Preview</p>
+            <pre class="code-block"><code>{{ repo.code_snippet }}</code></pre>
+        </article>
+        {% endif %}
+        <div>
+            <a class="secondary-btn" href="{% url 'forge_hub' %}">← Back to HellForge</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

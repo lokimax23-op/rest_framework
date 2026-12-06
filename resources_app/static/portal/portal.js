@@ -1,4 +1,8 @@
 document.addEventListener('DOMContentLoaded', () => {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+    // 1. Mobile Navigation Drawer
     const menuToggle = document.querySelector('.nav-menu-toggle');
     const navWrap = menuToggle?.closest('.nav-wrap');
     const mainNavigation = menuToggle
@@ -9,15 +13,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const setMenuOpen = (isOpen) => {
             navWrap.classList.toggle('is-menu-open', isOpen);
             mainNavigation.inert =
-                !isOpen && window.matchMedia('(max-width: 900px)').matches;
+                !isOpen && window.matchMedia('(max-width: 960px)').matches;
             menuToggle.setAttribute('aria-expanded', String(isOpen));
             menuToggle.setAttribute(
                 'aria-label',
                 isOpen ? 'Close navigation menu' : 'Open navigation menu'
             );
-            menuToggle.querySelector('.nav-menu-label').textContent = isOpen
-                ? 'Close'
-                : 'Menu';
+            const label = menuToggle.querySelector('.nav-menu-label');
+            if (label) label.textContent = isOpen ? 'Close' : 'Menu';
         };
 
         navWrap.classList.add('menu-ready');
@@ -34,11 +37,620 @@ document.addEventListener('DOMContentLoaded', () => {
                 menuToggle.focus();
             }
         });
-        window.matchMedia('(min-width: 901px)').addEventListener('change', () => {
+        window.matchMedia('(min-width: 961px)').addEventListener('change', () => {
             setMenuOpen(false);
         });
     }
 
+    // 2. Hellfire Ember & Ash Canvas
+    const emberCanvas = document.getElementById('demonCanvas');
+    if (emberCanvas && !prefersReducedMotion) {
+        const ctx = emberCanvas.getContext('2d');
+        const embers = [];
+        const pointer = { x: -999, y: -999 };
+        const resize = () => {
+            emberCanvas.width = window.innerWidth;
+            emberCanvas.height = window.innerHeight;
+        };
+        resize();
+        window.addEventListener('resize', resize);
+
+        const spawnEmber = (x, y, burst = false) => {
+            const palette = ['#ff1e42', '#ff6b2b', '#ff9b54', '#9333ea'];
+            return {
+                x: x ?? Math.random() * emberCanvas.width,
+                y: y ?? emberCanvas.height + Math.random() * 60,
+                vx: (Math.random() - 0.5) * (burst ? 2.6 : 0.7),
+                vy: -(Math.random() * (burst ? 2.8 : 1.5) + 0.55),
+                size: Math.random() * (burst ? 3.2 : 2.6) + 0.8,
+                alpha: Math.random() * 0.65 + 0.25,
+                life: burst ? 48 : 220 + Math.random() * 140,
+                maxLife: burst ? 48 : 300,
+                color: palette[Math.floor(Math.random() * palette.length)],
+            };
+        };
+
+        for (let i = 0; i < 48; i++) {
+            const e = spawnEmber();
+            e.y = Math.random() * emberCanvas.height;
+            embers.push(e);
+        }
+
+        window.addEventListener('pointermove', (event) => {
+            pointer.x = event.clientX;
+            pointer.y = event.clientY;
+            if (Math.random() < 0.35 && embers.length < 110) {
+                embers.push(spawnEmber(pointer.x, pointer.y, true));
+            }
+        });
+
+        const tickEmbers = () => {
+            ctx.clearRect(0, 0, emberCanvas.width, emberCanvas.height);
+            for (let i = embers.length - 1; i >= 0; i--) {
+                const e = embers[i];
+                e.x += e.vx + Math.sin(e.y * 0.015) * 0.22;
+                e.y += e.vy;
+                e.life -= 1;
+                const fade = Math.max(0, Math.min(1, e.life / (e.maxLife * 0.35)));
+                ctx.globalAlpha = e.alpha * fade;
+                ctx.fillStyle = e.color;
+                ctx.shadowColor = e.color;
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2);
+                ctx.fill();
+                if (e.life <= 0 || e.y < -20) {
+                    embers[i] = spawnEmber();
+                }
+            }
+            ctx.globalAlpha = 1;
+            ctx.shadowBlur = 0;
+            requestAnimationFrame(tickEmbers);
+        };
+        requestAnimationFrame(tickEmbers);
+    }
+
+    // 3. 3D Card Tilt & Pointer Spotlight
+    if (!prefersReducedMotion) {
+        document.querySelectorAll('.tilt-card').forEach((card) => {
+            card.addEventListener('pointermove', (event) => {
+                const rect = card.getBoundingClientRect();
+                const px = (event.clientX - rect.left) / rect.width;
+                const py = (event.clientY - rect.top) / rect.height;
+                card.style.setProperty('--mx', `${px * 100}%`);
+                card.style.setProperty('--my', `${py * 100}%`);
+                const rx = (0.5 - py) * 5;
+                const ry = (px - 0.5) * 6;
+                card.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-2px)`;
+            });
+            card.addEventListener('pointerleave', () => {
+                card.style.transform = '';
+            });
+        });
+    }
+
+    // 4. Scroll Reveal Animations
+    const revealEls = document.querySelectorAll('.reveal-up');
+    if ('IntersectionObserver' in window && revealEls.length) {
+        const observer = new IntersectionObserver(
+            (entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('is-visible');
+                        observer.unobserve(entry.target);
+                    }
+                });
+            },
+            { threshold: 0.08 }
+        );
+        revealEls.forEach((el) => observer.observe(el));
+    } else {
+        revealEls.forEach((el) => el.classList.add('is-visible'));
+    }
+
+    // 5. AJAX Social & Forge Actions (Likes, Reposts, Stars)
+    document.querySelectorAll('.js-action-toggle').forEach((button) => {
+        button.addEventListener('click', async (event) => {
+            if (document.body.dataset.authenticated !== 'true') {
+                return;
+            }
+            event.preventDefault();
+            const url = button.dataset.url;
+            if (!url) return;
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest',
+                        Accept: 'application/json',
+                    },
+                });
+                if (!response.ok) return;
+                const data = await response.json();
+                const isActive = Boolean(data.liked ?? data.reposted ?? data.starred);
+                button.classList.toggle('is-active', isActive);
+                button.classList.remove('burst');
+                void button.offsetWidth;
+                button.classList.add('burst');
+                const countNode = button.querySelector('.js-action-count');
+                if (countNode && typeof data.count === 'number') {
+                    countNode.textContent = String(data.count);
+                }
+            } catch (_) {
+                // Fallback ignored; button remains interactive
+            }
+        });
+    });
+
+    // 6. Command Palette (Ctrl+K / /)
+    const cmdModal = document.getElementById('commandPaletteModal');
+    const cmdInput = document.getElementById('commandPaletteInput');
+    const openPalette = () => {
+        if (!cmdModal) return;
+        cmdModal.classList.add('is-open');
+        cmdModal.setAttribute('aria-hidden', 'false');
+        window.setTimeout(() => cmdInput?.focus(), 40);
+    };
+    const closePalette = () => {
+        if (!cmdModal) return;
+        cmdModal.classList.remove('is-open');
+        cmdModal.setAttribute('aria-hidden', 'true');
+    };
+    document.querySelectorAll('.js-open-palette').forEach((btn) => {
+        btn.addEventListener('click', openPalette);
+    });
+    document.querySelectorAll('.js-close-palette').forEach((btn) => {
+        btn.addEventListener('click', closePalette);
+    });
+    cmdModal?.addEventListener('click', (event) => {
+        if (event.target === cmdModal) closePalette();
+    });
+    cmdInput?.addEventListener('input', () => {
+        const term = cmdInput.value.trim().toLowerCase();
+        cmdModal.querySelectorAll('.palette-item').forEach((item) => {
+            const matches = item.textContent.toLowerCase().includes(term);
+            item.style.display = matches ? 'flex' : 'none';
+        });
+    });
+    document.addEventListener('keydown', (event) => {
+        const activeTag = document.activeElement?.tagName;
+        const typing = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+            event.preventDefault();
+            cmdModal?.classList.contains('is-open') ? closePalette() : openPalette();
+        } else if (!typing && event.key === '/') {
+            event.preventDefault();
+            openPalette();
+        } else if (event.key === 'Escape') {
+            closePalette();
+            closeTheater();
+        }
+    });
+
+    // 7. DemonTube Video Theater Modal + Procedural Shader Demo Reel
+    const theaterModal = document.getElementById('theaterModal');
+    const theaterStage = document.getElementById('theaterStage');
+    const theaterTitle = document.getElementById('theaterTitle');
+    const theaterMeta = document.getElementById('theaterMeta');
+    const theaterDesc = document.getElementById('theaterDesc');
+    let shaderFrameId = null;
+
+    function stopShaderDemo() {
+        if (shaderFrameId) {
+            cancelAnimationFrame(shaderFrameId);
+            shaderFrameId = null;
+        }
+    }
+
+    function closeTheater() {
+        if (!theaterModal) return;
+        stopShaderDemo();
+        theaterModal.classList.remove('is-open');
+        theaterModal.setAttribute('aria-hidden', 'true');
+        if (theaterStage) theaterStage.replaceChildren();
+    }
+
+    function startShaderDemo(accent = '#ff1e42', title = 'LokiSpace Engine Stream') {
+        if (!theaterStage) return;
+        const canvas = document.createElement('canvas');
+        canvas.width = 960;
+        canvas.height = 540;
+        theaterStage.replaceChildren(canvas);
+        const ctx = canvas.getContext('2d');
+        let t = 0;
+
+        const renderFrame = () => {
+            t += 0.025;
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.fillStyle = '#050408';
+            ctx.fillRect(0, 0, w, h);
+
+            // Perspective hellscape grid
+            ctx.strokeStyle = 'rgba(255, 30, 66, 0.24)';
+            ctx.lineWidth = 1;
+            const horizon = h * 0.56;
+            for (let i = -12; i <= 12; i++) {
+                ctx.beginPath();
+                ctx.moveTo(w / 2 + i * 24, horizon);
+                ctx.lineTo(w / 2 + i * 115, h);
+                ctx.stroke();
+            }
+            for (let j = 0; j < 10; j++) {
+                const progress = ((j / 10 + (t * 0.35) % 0.1));
+                const y = horizon + Math.pow(progress, 2) * (h - horizon);
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(w, y);
+                ctx.stroke();
+            }
+
+            // Rotating demonic sigil core
+            const cx = w / 2;
+            const cy = h * 0.42;
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(t * 0.5);
+            ctx.strokeStyle = accent;
+            ctx.lineWidth = 2.5;
+            ctx.shadowColor = accent;
+            ctx.shadowBlur = 22;
+            ctx.beginPath();
+            ctx.arc(0, 0, 118, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            for (let k = 0; k < 6; k++) {
+                const a = (k / 6) * Math.PI * 2;
+                const nx = Math.cos(a) * 118;
+                const ny = Math.sin(a) * 118;
+                const a2 = ((k + 2) / 6) * Math.PI * 2;
+                ctx.moveTo(nx, ny);
+                ctx.lineTo(Math.cos(a2) * 118, Math.sin(a2) * 118);
+            }
+            ctx.stroke();
+            ctx.restore();
+            ctx.shadowBlur = 0;
+
+            // Telemetry HUD
+            ctx.fillStyle = '#f4ece8';
+            ctx.font = 'bold 20px monospace';
+            ctx.fillText(`▶ LIVE ENGINE CAPTURE // ${title.slice(0, 42)}`, 28, 42);
+            ctx.fillStyle = '#ff8ea1';
+            ctx.font = '14px monospace';
+            ctx.fillText(`60 FPS · VULKAN HELLFIRE PIPELINE · FRAME ${(t * 60) | 0}`, 28, h - 24);
+
+            shaderFrameId = requestAnimationFrame(renderFrame);
+        };
+        renderFrame();
+    }
+
+    function toEmbedUrl(rawUrl) {
+        try {
+            const url = new URL(rawUrl);
+            if (url.hostname.includes('youtube.com') && url.searchParams.get('v')) {
+                return `https://www.youtube.com/embed/${url.searchParams.get('v')}?autoplay=1`;
+            }
+            if (url.hostname === 'youtu.be' && url.pathname.length > 1) {
+                return `https://www.youtube.com/embed/${url.pathname.slice(1)}?autoplay=1`;
+            }
+        } catch (_) {
+            return '';
+        }
+        return '';
+    }
+
+    document.querySelectorAll('.js-watch-video').forEach((trigger) => {
+        trigger.addEventListener('click', async () => {
+            const watchUrl = trigger.dataset.watchUrl;
+            const fallbackTitle = trigger.dataset.title || 'DemonTube Stream';
+            const fallbackDesc = trigger.dataset.description || '';
+            const fallbackVideoUrl = trigger.dataset.videoUrl || '';
+            const fallbackAccent = trigger.dataset.accent || '#ff1e42';
+
+            let payload = {
+                title: fallbackTitle,
+                description: fallbackDesc,
+                video_url: fallbackVideoUrl,
+                accent_color: fallbackAccent,
+                creator: trigger.dataset.creator || 'LokiSpace Creator',
+                category: trigger.dataset.category || 'Stream',
+                views_count: trigger.dataset.views || '1',
+            };
+
+            if (watchUrl) {
+                try {
+                    const response = await fetch(watchUrl, {
+                        method: 'POST',
+                        headers: { 'X-CSRFToken': csrfToken },
+                    });
+                    if (response.ok) {
+                        payload = await response.json();
+                        const viewCounter = trigger
+                            .closest('.video-card')
+                            ?.querySelector('.js-video-views');
+                        if (viewCounter) {
+                            viewCounter.textContent = `${payload.views_count} views`;
+                        }
+                    }
+                } catch (_) {
+                    // Use fallback payload
+                }
+            }
+
+            if (theaterTitle) theaterTitle.textContent = payload.title;
+            if (theaterMeta) {
+                theaterMeta.textContent = `${payload.creator} · ${payload.category} · ${payload.views_count} views`;
+            }
+            if (theaterDesc) theaterDesc.textContent = payload.description;
+
+            stopShaderDemo();
+            const embed = payload.video_url ? toEmbedUrl(payload.video_url) : '';
+            if (embed && theaterStage) {
+                const iframe = document.createElement('iframe');
+                iframe.src = embed;
+                iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+                iframe.allowFullscreen = true;
+                theaterStage.replaceChildren(iframe);
+            } else {
+                startShaderDemo(payload.accent_color || '#ff1e42', payload.title);
+            }
+
+            theaterModal?.classList.add('is-open');
+            theaterModal?.setAttribute('aria-hidden', 'false');
+        });
+    });
+
+    document.querySelectorAll('.js-close-theater').forEach((btn) => {
+        btn.addEventListener('click', closeTheater);
+    });
+    theaterModal?.addEventListener('click', (event) => {
+        if (event.target === theaterModal) closeTheater();
+    });
+
+    // 8. Persistent Spotify-style BloodBeat Deck + Web Audio API Dark Synth
+    const deck = document.getElementById('bloodbeatDeck');
+    const tracksScript = document.getElementById('bloodbeatTracksData');
+    const trackQueue = tracksScript ? JSON.parse(tracksScript.textContent) : [];
+
+    if (deck && trackQueue.length) {
+        const titleEl = deck.querySelector('.deck-title');
+        const artistEl = deck.querySelector('.deck-artist');
+        const playBtn = deck.querySelector('.js-deck-play');
+        const prevBtn = deck.querySelector('.js-deck-prev');
+        const nextBtn = deck.querySelector('.js-deck-next');
+        const seekInput = deck.querySelector('.js-deck-seek');
+        const elapsedEl = deck.querySelector('.js-deck-elapsed');
+        const durationEl = deck.querySelector('.js-deck-duration');
+        const volumeInput = deck.querySelector('.js-deck-volume');
+
+        let currentIndex = Number(sessionStorage.getItem('loki_track_idx') || 0);
+        if (currentIndex < 0 || currentIndex >= trackQueue.length) currentIndex = 0;
+        let isPlaying = false;
+        let elapsedSeconds = 0;
+        let progressTimer = null;
+        let stepTimer = null;
+        let audioCtx = null;
+        let masterGain = null;
+        let htmlAudio = null;
+        let stepIndex = 0;
+
+        const SYNTH_SCALES = {
+            crimson_boss: [55, 55, 65.41, 73.42, 82.41, 73.42, 61.74, 55],
+            cyber_ritual: [65.41, 77.78, 98.0, 116.54, 98.0, 87.31, 77.78, 65.41],
+            hellforge_drive: [49, 49, 98, 58.27, 49, 73.42, 65.41, 55],
+            void_ambient: [43.65, 65.41, 87.31, 98.0, 82.41, 65.41, 55, 43.65],
+        };
+
+        const fmtTime = (sec) => {
+            const s = Math.max(0, Math.floor(sec));
+            return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+        };
+
+        const ensureAudioContext = () => {
+            if (!audioCtx) {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return null;
+                audioCtx = new Ctx();
+                masterGain = audioCtx.createGain();
+                masterGain.gain.value = Number(volumeInput?.value || 0.35);
+                masterGain.connect(audioCtx.destination);
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
+        };
+
+        const triggerSynthStep = (track) => {
+            const ctx = ensureAudioContext();
+            if (!ctx || !masterGain) return;
+            const scale = SYNTH_SCALES[track.synth_preset] || SYNTH_SCALES.crimson_boss;
+            const freq = scale[stepIndex % scale.length];
+            const now = ctx.currentTime;
+
+            const osc = ctx.createOscillator();
+            const sub = ctx.createOscillator();
+            const filter = ctx.createBiquadFilter();
+            const env = ctx.createGain();
+
+            osc.type = track.synth_preset === 'void_ambient' ? 'triangle' : 'sawtooth';
+            osc.frequency.setValueAtTime(freq * (stepIndex % 4 === 2 ? 2 : 1), now);
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(freq, now);
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(
+                track.synth_preset === 'void_ambient' ? 420 : 1200,
+                now
+            );
+            filter.frequency.exponentialRampToValueAtTime(220, now + 0.22);
+
+            env.gain.setValueAtTime(0.001, now);
+            env.gain.linearRampToValueAtTime(0.24, now + 0.02);
+            env.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+            osc.connect(filter);
+            sub.connect(filter);
+            filter.connect(env);
+            env.connect(masterGain);
+
+            osc.start(now);
+            sub.start(now);
+            osc.stop(now + 0.3);
+            sub.stop(now + 0.3);
+            stepIndex += 1;
+        };
+
+        const stopAudioEngines = () => {
+            if (stepTimer) {
+                clearInterval(stepTimer);
+                stepTimer = null;
+            }
+            if (progressTimer) {
+                clearInterval(progressTimer);
+                progressTimer = null;
+            }
+            if (htmlAudio) {
+                htmlAudio.pause();
+            }
+        };
+
+        const renderDeckState = () => {
+            const track = trackQueue[currentIndex];
+            if (!track) return;
+            if (titleEl) titleEl.textContent = track.title;
+            if (artistEl) artistEl.textContent = `${track.artist} · ${track.bpm} BPM`;
+            if (durationEl) durationEl.textContent = fmtTime(track.duration_seconds || 180);
+            if (elapsedEl) elapsedEl.textContent = fmtTime(elapsedSeconds);
+            if (seekInput) {
+                const dur = track.duration_seconds || 180;
+                seekInput.max = String(dur);
+                seekInput.value = String(elapsedSeconds);
+            }
+            if (playBtn) playBtn.textContent = isPlaying ? '❚❚' : '▶';
+            deck.classList.toggle('is-playing', isPlaying);
+
+            document.querySelectorAll('.js-track-card').forEach((card) => {
+                const active = Number(card.dataset.trackId) === Number(track.id);
+                card.classList.toggle('is-playing', active && isPlaying);
+                const btn = card.querySelector('.js-play-track');
+                if (btn) btn.textContent = active && isPlaying ? '❚❚' : '▶';
+            });
+        };
+
+        const startPlayback = async () => {
+            const track = trackQueue[currentIndex];
+            if (!track) return;
+            stopAudioEngines();
+            isPlaying = true;
+            sessionStorage.setItem('loki_track_idx', String(currentIndex));
+
+            if (track.audio_url) {
+                if (!htmlAudio || htmlAudio.src !== track.audio_url) {
+                    htmlAudio = new Audio(track.audio_url);
+                    htmlAudio.volume = Number(volumeInput?.value || 0.35);
+                }
+                htmlAudio.play().catch(() => {});
+            } else {
+                const stepMs = Math.max(140, Math.round((60 / (track.bpm || 128)) * 500));
+                triggerSynthStep(track);
+                stepTimer = setInterval(() => triggerSynthStep(track), stepMs);
+            }
+
+            progressTimer = setInterval(() => {
+                elapsedSeconds += 1;
+                if (elapsedSeconds >= (track.duration_seconds || 180)) {
+                    currentIndex = (currentIndex + 1) % trackQueue.length;
+                    elapsedSeconds = 0;
+                    startPlayback();
+                    return;
+                }
+                renderDeckState();
+            }, 1000);
+            renderDeckState();
+        };
+
+        const pausePlayback = () => {
+            isPlaying = false;
+            stopAudioEngines();
+            renderDeckState();
+        };
+
+        playBtn?.addEventListener('click', () => {
+            if (isPlaying) pausePlayback();
+            else startPlayback();
+        });
+        prevBtn?.addEventListener('click', () => {
+            currentIndex = (currentIndex - 1 + trackQueue.length) % trackQueue.length;
+            elapsedSeconds = 0;
+            startPlayback();
+        });
+        nextBtn?.addEventListener('click', () => {
+            currentIndex = (currentIndex + 1) % trackQueue.length;
+            elapsedSeconds = 0;
+            startPlayback();
+        });
+        seekInput?.addEventListener('input', () => {
+            elapsedSeconds = Number(seekInput.value || 0);
+            if (htmlAudio && Number.isFinite(htmlAudio.duration)) {
+                htmlAudio.currentTime = elapsedSeconds;
+            }
+            renderDeckState();
+        });
+        volumeInput?.addEventListener('input', () => {
+            const vol = Number(volumeInput.value || 0.35);
+            if (masterGain && audioCtx) {
+                masterGain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            }
+            if (htmlAudio) htmlAudio.volume = vol;
+        });
+
+        document.querySelectorAll('.js-play-track').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const id = Number(btn.dataset.trackId);
+                let foundIdx = trackQueue.findIndex((t) => Number(t.id) === id);
+                const playUrl = btn.dataset.playUrl;
+                if (playUrl) {
+                    try {
+                        const res = await fetch(playUrl, {
+                            method: 'POST',
+                            headers: { 'X-CSRFToken': csrfToken },
+                        });
+                        if (res.ok) {
+                            const updated = await res.json();
+                            if (foundIdx === -1) {
+                                trackQueue.unshift(updated);
+                                foundIdx = 0;
+                            } else {
+                                trackQueue[foundIdx] = { ...trackQueue[foundIdx], ...updated };
+                            }
+                            const playsNode = btn
+                                .closest('.js-track-card')
+                                ?.querySelector('.js-track-plays');
+                            if (playsNode) {
+                                playsNode.textContent = `${updated.plays_count} plays`;
+                            }
+                        }
+                    } catch (_) {
+                        // Continue playing locally
+                    }
+                }
+                if (foundIdx === -1) return;
+                if (currentIndex === foundIdx && isPlaying) {
+                    pausePlayback();
+                } else {
+                    currentIndex = foundIdx;
+                    elapsedSeconds = 0;
+                    startPlayback();
+                }
+            });
+        });
+
+        renderDeckState();
+    }
+
+    // 9. Course / Guild Quest Live AJAX Search (preserves existing catalog search)
     const searchInput = document.getElementById('courseSearchInput');
     const courseResults = document.getElementById('courseResults');
     const resultCount = document.getElementById('courseResultsCount');
@@ -60,28 +672,27 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!courses.length) {
                 const empty = makeElement('div', 'empty-state');
                 empty.append(
-                    makeElement('h2', '', 'No courses found'),
-                    makeElement('p', '', 'Try another search, or check back for newly published courses.')
+                    makeElement('h2', '', 'No quests found'),
+                    makeElement('p', '', 'Try another search, or check back for newly forged trails.')
                 );
                 courseResults.append(empty);
                 return;
             }
 
             const authenticated = document.body.dataset.authenticated === 'true';
-            const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
 
             courses.forEach((course) => {
-                const card = makeElement('article', 'course-card');
+                const card = makeElement('article', 'course-card demon-panel tilt-card');
                 card.append(
                     makeElement('div', 'course-tag', course.code),
                     makeElement('h2', '', course.title),
                     makeElement('p', '', course.description),
-                    makeElement('p', '', `Instructor: ${course.instructor}`),
+                    makeElement('p', '', `Guild Master: ${course.instructor}`),
                     makeElement(
                         'p',
                         'course-instructor',
                         course.learner_count
-                            ? `${course.learner_count} learner${course.learner_count === 1 ? '' : 's'} enrolled`
+                            ? `${course.learner_count} initiate${course.learner_count === 1 ? '' : 's'} enrolled`
                             : 'Be the first to enroll'
                     )
                 );
@@ -123,7 +734,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 try {
                     const response = await fetch(url, {
                         headers: { Accept: 'application/json' },
-                        signal: activeRequest.signal
+                        signal: activeRequest.signal,
                     });
                     if (!response.ok) throw new Error(`Course search failed (${response.status}).`);
                     const data = await response.json();
@@ -136,6 +747,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // 10. Registration Validation
     const registrationForm = document.getElementById('registrationForm');
     if (registrationForm) {
         const feedback = document.getElementById('registrationFeedback');
@@ -167,10 +779,11 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // 11. Flash Alert Auto-Fade
     document.querySelectorAll('.alert-message').forEach((alert) => {
         window.setTimeout(() => {
             alert.style.opacity = '0';
             window.setTimeout(() => alert.remove(), 450);
-        }, 4000);
+        }, 4500);
     });
 });

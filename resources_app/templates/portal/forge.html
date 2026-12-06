@@ -1,0 +1,76 @@
+{% extends 'portal/base.html' %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+<section class="page-banner">
+    <div class="container">
+        <p class="eyebrow">HellForge · GitHub for Game Developers</p>
+        <h1 class="glitch-title" data-text="Game Dev Repositories">Game Dev Repositories</h1>
+        <p class="subtitle">Browse engines, rollback netcode, Godot/Unreal gameplay modules, and demonic shaders forged by the community.</p>
+    </div>
+</section>
+<section class="section">
+    <div class="container">
+        <div class="section-heading-row" style="margin-bottom: 1.5rem;">
+            <div class="pulse-actions">
+                <a class="tag-chip {% if not active_engine %}is-active{% endif %}" href="{% url 'forge_hub' %}">All Engines</a>
+                {% for engine in engines %}
+                <a class="tag-chip {% if active_engine == engine %}is-active{% endif %}" href="{% url 'forge_hub' %}?engine={{ engine|urlencode }}">{{ engine }}</a>
+                {% endfor %}
+            </div>
+            <form class="search-form" method="get" action="{% url 'forge_hub' %}" style="margin: 0; min-width: min(360px, 100%);">
+                <input type="search" name="q" value="{{ search_query }}" placeholder="Search repos, engines, languages...">
+                <button class="secondary-btn" type="submit">Search</button>
+            </form>
+        </div>
+
+        <div class="nexus-grid" style="margin-bottom: 2.5rem;">
+            {% for repo in repos %}
+            <article class="demon-panel tilt-card repo-card reveal-up">
+                <div class="repo-meta-row">
+                    <span class="engine-pill">{{ repo.engine }} · {{ repo.language }}</span>
+                    <span class="version-pill">{{ repo.version }}</span>
+                </div>
+                <h3><a href="{% url 'forge_repo_detail' repo.slug %}" style="color: inherit; text-decoration: none;">{{ repo.owner.username }}/{{ repo.slug }}</a></h3>
+                <p class="muted-text">{{ repo.tagline }}</p>
+                <div class="card-footer">
+                    <div class="pulse-actions">
+                        {% if user.is_authenticated %}
+                        <button
+                            class="action-chip-btn js-action-toggle {% if user in repo.starred_by.all %}is-active{% endif %}"
+                            type="button"
+                            data-url="{% url 'forge_repo_star' repo.slug %}"
+                        >
+                            <span>★</span>
+                            <span class="js-action-count">{{ repo.stars_count }}</span>
+                        </button>
+                        {% else %}
+                        <a class="action-chip-btn" href="{% url 'login' %}">★ {{ repo.stars_count }}</a>
+                        {% endif %}
+                        <span class="action-chip-btn">⑂ {{ repo.forks_count }}</span>
+                    </div>
+                    <a class="text-link" href="{% url 'forge_repo_detail' repo.slug %}">Inspect repo →</a>
+                </div>
+            </article>
+            {% empty %}
+            <div class="empty-state"><h3>No matching repositories</h3></div>
+            {% endfor %}
+        </div>
+
+        {% if user.is_authenticated %}
+        <form method="post" class="demon-panel portal-form" style="max-width: 740px;">
+            {% csrf_token %}
+            <p class="eyebrow">Create Repository</p>
+            <h2 style="font-family: var(--font-display); margin: 0;">Forge a New Game Repo</h2>
+            {% for field in form %}
+            <div class="form-field">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+            </div>
+            {% endfor %}
+            <button class="primary-btn" type="submit">Create Repository</button>
+        </form>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

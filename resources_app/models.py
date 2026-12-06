@@ -288,3 +288,119 @@ class PortalSubscription(models.Model):
     @property
     def status_label(self):
         return self.Status(self.status).label
+
+
+class PulsePost(models.Model):
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='pulse_posts',
+    )
+    content = models.TextField(max_length=500)
+    tag = models.CharField(max_length=40, blank=True, default='devlog')
+    likes_count = models.PositiveIntegerField(default=0)
+    reposts_count = models.PositiveIntegerField(default=0)
+    liked_by = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name='liked_pulses',
+    )
+    reposted_by = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name='reposted_pulses',
+    )
+    parent = models.ForeignKey(
+        'self',
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='replies',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'@{self.author.get_username()}: {self.content[:40]}'
+
+
+class DemonVideo(models.Model):
+    creator = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='demon_videos',
+    )
+    title = models.CharField(max_length=180)
+    description = models.TextField()
+    category = models.CharField(max_length=40, default='Devlog')
+    duration_label = models.CharField(max_length=16, default='08:42')
+    views_count = models.PositiveIntegerField(default=0)
+    video_url = models.URLField(blank=True)
+    accent_color = models.CharField(max_length=16, default='#ff1e42')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.title
+
+
+class GameRepo(models.Model):
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='game_repos',
+    )
+    slug = models.SlugField(max_length=100, unique=True)
+    name = models.CharField(max_length=120)
+    tagline = models.CharField(max_length=240)
+    engine = models.CharField(max_length=40, default='Godot 4')
+    language = models.CharField(max_length=40, default='GDScript')
+    version = models.CharField(max_length=32, default='v0.1.0-alpha')
+    readme_snippet = models.TextField()
+    code_snippet = models.TextField(blank=True)
+    stars_count = models.PositiveIntegerField(default=0)
+    forks_count = models.PositiveIntegerField(default=0)
+    starred_by = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name='starred_repos',
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-stars_count', '-updated_at']
+
+    def __str__(self):
+        return f'{self.owner.get_username()}/{self.slug}'
+
+
+class InfernalTrack(models.Model):
+    artist = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='infernal_tracks',
+    )
+    title = models.CharField(max_length=160)
+    album = models.CharField(max_length=120, default='Abyssal Sessions')
+    genre = models.CharField(max_length=60, default='Dark Synthwave')
+    bpm = models.PositiveIntegerField(default=128)
+    duration_seconds = models.PositiveIntegerField(default=192)
+    synth_preset = models.CharField(max_length=32, default='crimson_boss')
+    audio_url = models.URLField(blank=True)
+    plays_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-plays_count', '-created_at']
+
+    def __str__(self):
+        return f'{self.title} — {self.artist.get_username()}'
+
+    @property
+    def duration_formatted(self):
+        minutes, seconds = divmod(self.duration_seconds, 60)
+        return f'{minutes}:{seconds:02d}'

@@ -1,0 +1,63 @@
+{% extends 'portal/base.html' %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+<section class="page-banner">
+    <div class="container">
+        <p class="eyebrow">BloodBeat · Dark Synth &amp; Game OSTs</p>
+        <h1 class="glitch-title" data-text="Infernal Soundtracks">Infernal Soundtracks</h1>
+        <p class="subtitle">Stream dark-synth, cyber-metal, and dungeon ambient tracks straight in the persistent BloodBeat Deck below.</p>
+    </div>
+</section>
+<section class="section">
+    <div class="container">
+        <div class="pulse-actions" style="margin-bottom: 1.5rem;">
+            <a class="tag-chip {% if not active_genre %}is-active{% endif %}" href="{% url 'beats_hub' %}">All Genres</a>
+            {% for genre in genres %}
+            <a class="tag-chip {% if active_genre == genre %}is-active{% endif %}" href="{% url 'beats_hub' %}?genre={{ genre|urlencode }}">{{ genre }}</a>
+            {% endfor %}
+        </div>
+
+        <div class="nexus-grid" style="margin-bottom: 2.5rem;">
+            {% for track in tracks %}
+            <article class="demon-panel tilt-card track-card js-track-card reveal-up" data-track-id="{{ track.pk }}">
+                <div class="track-left">
+                    <button
+                        class="track-play-btn js-play-track"
+                        type="button"
+                        data-track-id="{{ track.pk }}"
+                        data-play-url="{% url 'beat_play' track.pk %}"
+                        aria-label="Play {{ track.title }}"
+                    >▶</button>
+                    <div style="min-width: 0;">
+                        <p class="track-title">{{ track.title }}</p>
+                        <p class="track-sub">{{ track.artist.get_full_name|default:track.artist.username }} · {{ track.album }} · {{ track.bpm }} BPM</p>
+                    </div>
+                </div>
+                <div style="text-align: right;">
+                    <span class="engine-pill">{{ track.genre }}</span>
+                    <div class="track-sub js-track-plays" style="margin-top: 0.25rem;">{{ track.plays_count }} plays · {{ track.duration_formatted }}</div>
+                </div>
+            </article>
+            {% empty %}
+            <div class="empty-state"><h3>No tracks in this genre yet</h3></div>
+            {% endfor %}
+        </div>
+
+        {% if user.is_authenticated %}
+        <form method="post" class="demon-panel portal-form" style="max-width: 660px;">
+            {% csrf_token %}
+            <p class="eyebrow">Master Track</p>
+            <h2 style="font-family: var(--font-display); margin: 0;">Drop a Track to BloodBeat</h2>
+            {% for field in form %}
+            <div class="form-field">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+            </div>
+            {% endfor %}
+            <button class="primary-btn" type="submit">Release Track</button>
+        </form>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
