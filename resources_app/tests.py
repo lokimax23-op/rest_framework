@@ -1471,3 +1471,22 @@ class LokiSpaceNexusTests(TestCase):
         self.assertEqual(play_res.status_code, 200)
         self.assertEqual(play_res.json()['plays_count'], initial_plays + 1)
         self.assertEqual(play_res.json()['synth_preset'], track.synth_preset)
+
+    @override_settings(VERCEL=True)
+    @patch('rest.wsgi.call_command')
+    @patch('rest.wsgi.MigrationExecutor')
+    def test_vercel_wsgi_runs_pending_migrations_automatically(
+        self, mock_executor, mock_call_command
+    ):
+        from rest.wsgi import _ensure_vercel_migrations
+
+        mock_executor.return_value.migration_plan.return_value = [('0008', False)]
+        _ensure_vercel_migrations()
+        mock_call_command.assert_called_once_with(
+            'migrate', verbosity=0, interactive=False
+        )
+
+        mock_call_command.reset_mock()
+        mock_executor.return_value.migration_plan.return_value = []
+        _ensure_vercel_migrations()
+        mock_call_command.assert_not_called()
