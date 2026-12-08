@@ -48,6 +48,9 @@
                 <div class="card-footer">
                     <span>@{{ video.creator.username }}</span>
                     <span class="js-video-views">{{ video.views_count }} views</span>
+                    {% if video.download_url %}
+                    <a class="ghost-btn" href="{{ video.download_url }}" download target="_blank" rel="noopener noreferrer">Download video</a>
+                    {% endif %}
                 </div>
             </article>
             {% empty %}

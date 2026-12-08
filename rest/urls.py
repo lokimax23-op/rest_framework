@@ -72,6 +72,11 @@ urlpatterns = [
         nexus_views.beat_audio,
         name='beat_audio',
     ),
+    path(
+        'beats/<int:track_id>/download/',
+        nexus_views.beat_download,
+        name='beat_download',
+    ),
     path('courses/', portal_views.course_catalog, name='course_catalog'),
     path(
         'courses/<int:course_id>/enroll/',

@@ -1424,10 +1424,25 @@ class LokiSpaceNexusTests(TestCase):
         video = DemonVideo.objects.first()
         self.assertIsNotNone(video)
         initial_views = video.views_count
+        downloadable_video = DemonVideo.objects.create(
+            creator=self.user,
+            title='Downloadable MP4',
+            description='A direct MP4 source.',
+            video_url='https://cdn.example.com/capture.mp4?token=test',
+        )
+        youtube_video = DemonVideo.objects.create(
+            creator=self.user,
+            title='YouTube Embed',
+            description='Watch-only YouTube source.',
+            video_url='https://www.youtube.com/watch?v=abcdefghijk',
+        )
 
         page = self.client.get('/streams/')
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, video.title)
+        self.assertContains(page, downloadable_video.download_url)
+        self.assertContains(page, 'Download video')
+        self.assertEqual(youtube_video.download_url, '')
 
         watch_res = self.client.post(f'/streams/{video.pk}/watch/')
         self.assertEqual(watch_res.status_code, 200)
@@ -1503,6 +1518,21 @@ class LokiSpaceNexusTests(TestCase):
                 play_res = self.client.post(f'/beats/{track.pk}/play/')
                 self.assertEqual(play_res.json()['audio_url'], audio_url)
 
+                download_url = f'/beats/{track.pk}/download/'
+                self.assertContains(
+                    page,
+                    f'href="{download_url}" download',
+                )
+                download_res = self.client.get(download_url)
+                self.assertEqual(download_res.status_code, 200)
+                self.assertTrue(
+                    download_res['Content-Disposition'].startswith('attachment;')
+                )
+                self.assertEqual(
+                    b''.join(download_res.streaming_content),
+                    b'ID3 audio sample',
+                )
+
                 audio_res = self.client.get(audio_url)
                 self.assertEqual(audio_res.status_code, 200)
                 self.assertEqual(audio_res['Content-Type'], 'audio/mpeg')
@@ -1518,6 +1548,10 @@ class LokiSpaceNexusTests(TestCase):
         )
         self.assertEqual(
             fallback_track.playback_url,
+            'https://example.com/fallback.ogg',
+        )
+        self.assertEqual(
+            fallback_track.download_url,
             'https://example.com/fallback.ogg',
         )
 

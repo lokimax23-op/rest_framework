@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from django.conf import settings
 from django.core.validators import FileExtensionValidator
 from django.db import models
@@ -350,6 +352,14 @@ class DemonVideo(models.Model):
     def __str__(self):
         return self.title
 
+    @property
+    def download_url(self):
+        if self.video_url and urlsplit(self.video_url).path.lower().endswith(
+            ('.mp4', '.webm', '.ogv')
+        ):
+            return self.video_url
+        return ''
+
 
 class GameRepo(models.Model):
     owner = models.ForeignKey(
@@ -418,3 +428,13 @@ class InfernalTrack(models.Model):
         if self.audio_file:
             return reverse('beat_audio', kwargs={'track_id': self.pk})
         return self.audio_url
+
+    @property
+    def download_url(self):
+        if self.audio_file:
+            return reverse('beat_download', kwargs={'track_id': self.pk})
+        if self.audio_url and urlsplit(self.audio_url).path.lower().endswith(
+            ('.mp3', '.ogg', '.wav')
+        ):
+            return self.audio_url
+        return ''

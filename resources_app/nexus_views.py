@@ -466,9 +466,7 @@ def beats_hub(request):
     )
 
 
-@require_GET
-def beat_audio(request, track_id):
-    track = get_object_or_404(InfernalTrack, pk=track_id)
+def _track_audio_file_response(track, *, as_attachment=False):
     if not track.audio_file:
         return JsonResponse(
             {'detail': 'This track has no uploaded audio file.'},
@@ -489,7 +487,20 @@ def beat_audio(request, track_id):
             'application/octet-stream',
         ),
         filename=filename,
+        as_attachment=as_attachment,
     )
+
+
+@require_GET
+def beat_audio(request, track_id):
+    track = get_object_or_404(InfernalTrack, pk=track_id)
+    return _track_audio_file_response(track)
+
+
+@require_GET
+def beat_download(request, track_id):
+    track = get_object_or_404(InfernalTrack, pk=track_id)
+    return _track_audio_file_response(track, as_attachment=True)
 
 
 @require_POST

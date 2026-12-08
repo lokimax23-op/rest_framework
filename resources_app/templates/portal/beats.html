@@ -43,6 +43,9 @@
                 <div style="text-align: right;">
                     <span class="engine-pill">{{ track.genre }}</span>
                     <div class="track-sub js-track-plays" style="margin-top: 0.25rem;">{{ track.plays_count }} plays · {{ track.duration_formatted }}</div>
+                    {% if track.download_url %}
+                    <a class="ghost-btn" href="{{ track.download_url }}" download target="_blank" rel="noopener noreferrer">Download audio</a>
+                    {% endif %}
                 </div>
             </article>
             {% empty %}

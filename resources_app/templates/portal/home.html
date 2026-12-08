@@ -169,6 +169,9 @@
                 <div class="card-footer">
                     <span>@{{ video.creator.username }}</span>
                     <span class="js-video-views">{{ video.views_count }} views</span>
+                    {% if video.download_url %}
+                    <a class="ghost-btn" href="{{ video.download_url }}" download target="_blank" rel="noopener noreferrer">Download video</a>
+                    {% endif %}
                 </div>
             </article>
             {% endfor %}
@@ -253,6 +256,9 @@
                 <div style="text-align: right;">
                     <span class="version-pill">{{ track.duration_formatted }}</span>
                     <div class="track-sub js-track-plays">{{ track.plays_count }} plays</div>
+                    {% if track.download_url %}
+                    <a class="ghost-btn" href="{{ track.download_url }}" download target="_blank" rel="noopener noreferrer">Download audio</a>
+                    {% endif %}
                 </div>
             </article>
             {% endfor %}
