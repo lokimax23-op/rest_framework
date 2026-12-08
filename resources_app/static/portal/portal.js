@@ -490,6 +490,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let masterGain = null;
         let htmlAudio = null;
         let stepIndex = 0;
+        let playbackError = '';
 
         const SYNTH_SCALES = {
             crimson_boss: [55, 55, 65.41, 73.42, 82.41, 73.42, 61.74, 55],
@@ -506,14 +507,23 @@ document.addEventListener('DOMContentLoaded', () => {
         const ensureAudioContext = () => {
             if (!audioCtx) {
                 const Ctx = window.AudioContext || window.webkitAudioContext;
-                if (!Ctx) return null;
+                if (!Ctx) {
+                    playbackError = 'This browser does not support audio playback.';
+                    return null;
+                }
                 audioCtx = new Ctx();
                 masterGain = audioCtx.createGain();
                 masterGain.gain.value = Number(volumeInput?.value || 0.35);
                 masterGain.connect(audioCtx.destination);
             }
             if (audioCtx.state === 'suspended') {
-                audioCtx.resume().catch(() => {});
+                audioCtx.resume().catch((error) => {
+                    console.error('BloodBeat could not resume audio playback.', error);
+                    playbackError = 'Audio is blocked by the browser. Tap play to try again.';
+                    isPlaying = false;
+                    stopAudioEngines();
+                    renderDeckState();
+                });
             }
             return audioCtx;
         };
@@ -576,7 +586,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const track = trackQueue[currentIndex];
             if (!track) return;
             if (titleEl) titleEl.textContent = track.title;
-            if (artistEl) artistEl.textContent = `${track.artist} · ${track.bpm} BPM`;
+            if (artistEl) {
+                artistEl.textContent =
+                    playbackError || `${track.artist} · ${track.bpm} BPM`;
+            }
             if (durationEl) durationEl.textContent = fmtTime(track.duration_seconds || 180);
             if (elapsedEl) elapsedEl.textContent = fmtTime(elapsedSeconds);
             if (seekInput) {
@@ -595,10 +608,11 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         };
 
-        const startPlayback = async () => {
+        const startPlayback = () => {
             const track = trackQueue[currentIndex];
             if (!track) return;
             stopAudioEngines();
+            playbackError = '';
             isPlaying = true;
             sessionStorage.setItem('loki_track_idx', String(currentIndex));
 
@@ -606,9 +620,35 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!htmlAudio || htmlAudio.src !== track.audio_url) {
                     htmlAudio = new Audio(track.audio_url);
                     htmlAudio.volume = Number(volumeInput?.value || 0.35);
+                    const audioElement = htmlAudio;
+                    htmlAudio.addEventListener('error', () => {
+                        if (!isPlaying || htmlAudio !== audioElement) return;
+                        console.error(
+                            'BloodBeat could not load the audio URL.',
+                            audioElement.error
+                        );
+                        isPlaying = false;
+                        stopAudioEngines();
+                        playbackError =
+                            'Could not play this audio URL. Use a direct MP3, OGG, WAV, or audio stream URL.';
+                        renderDeckState();
+                    });
                 }
-                htmlAudio.play().catch(() => {});
+                htmlAudio.play().catch((error) => {
+                    if (!isPlaying || trackQueue[currentIndex]?.id !== track.id) return;
+                    console.error('BloodBeat could not start audio playback.', error);
+                    isPlaying = false;
+                    stopAudioEngines();
+                    playbackError =
+                        'Could not play this audio URL. Use a direct MP3, OGG, WAV, or audio stream URL.';
+                    renderDeckState();
+                });
             } else {
+                if (!ensureAudioContext()) {
+                    isPlaying = false;
+                    renderDeckState();
+                    return;
+                }
                 const stepMs = Math.max(140, Math.round((60 / (track.bpm || 128)) * 500));
                 triggerSynthStep(track);
                 stepTimer = setInterval(() => triggerSynthStep(track), stepMs);
@@ -667,6 +707,29 @@ document.addEventListener('DOMContentLoaded', () => {
                 const id = Number(btn.dataset.trackId);
                 let foundIdx = trackQueue.findIndex((t) => Number(t.id) === id);
                 const playUrl = btn.dataset.playUrl;
+
+                if (foundIdx === -1) {
+                    trackQueue.push({
+                        id,
+                        title: btn.dataset.trackTitle,
+                        artist: btn.dataset.trackArtist,
+                        bpm: Number(btn.dataset.trackBpm || 128),
+                        duration_seconds: Number(btn.dataset.trackDuration || 180),
+                        synth_preset: btn.dataset.synthPreset || 'crimson_boss',
+                        audio_url: btn.dataset.audioUrl || '',
+                        plays_count: Number(btn.dataset.playsCount || 0),
+                    });
+                    foundIdx = trackQueue.length - 1;
+                }
+
+                if (currentIndex === foundIdx && isPlaying) {
+                    pausePlayback();
+                } else {
+                    currentIndex = foundIdx;
+                    elapsedSeconds = 0;
+                    startPlayback();
+                }
+
                 if (playUrl) {
                     try {
                         const res = await fetch(playUrl, {
@@ -675,30 +738,21 @@ document.addEventListener('DOMContentLoaded', () => {
                         });
                         if (res.ok) {
                             const updated = await res.json();
-                            if (foundIdx === -1) {
-                                trackQueue.unshift(updated);
-                                foundIdx = 0;
-                            } else {
-                                trackQueue[foundIdx] = { ...trackQueue[foundIdx], ...updated };
-                            }
+                            trackQueue[foundIdx] = {
+                                ...trackQueue[foundIdx],
+                                ...updated,
+                            };
                             const playsNode = btn
                                 .closest('.js-track-card')
                                 ?.querySelector('.js-track-plays');
                             if (playsNode) {
                                 playsNode.textContent = `${updated.plays_count} plays`;
                             }
+                            if (currentIndex === foundIdx) renderDeckState();
                         }
-                    } catch (_) {
-                        // Continue playing locally
+                    } catch (error) {
+                        console.error('BloodBeat could not update the play count.', error);
                     }
-                }
-                if (foundIdx === -1) return;
-                if (currentIndex === foundIdx && isPlaying) {
-                    pausePlayback();
-                } else {
-                    currentIndex = foundIdx;
-                    elapsedSeconds = 0;
-                    startPlayback();
                 }
             });
         });

@@ -109,7 +109,11 @@ class InfernalTrackForm(forms.ModelForm):
             'genre': forms.TextInput(attrs={'placeholder': 'Dark Synthwave'}),
             'bpm': forms.NumberInput(attrs={'min': 60, 'max': 220}),
             'audio_url': forms.URLInput(
-                attrs={'placeholder': 'Optional external MP3/OGG stream URL'}
+                attrs={
+                    'placeholder': (
+                        'Direct MP3/OGG/WAV URL (not a YouTube or Spotify page)'
+                    )
+                }
             ),
         }
 

@@ -26,6 +26,13 @@
                         type="button"
                         data-track-id="{{ track.pk }}"
                         data-play-url="{% url 'beat_play' track.pk %}"
+                        data-track-title="{{ track.title }}"
+                        data-track-artist="{{ track.artist.get_full_name|default:track.artist.username }}"
+                        data-track-bpm="{{ track.bpm }}"
+                        data-track-duration="{{ track.duration_seconds }}"
+                        data-synth-preset="{{ track.synth_preset }}"
+                        data-audio-url="{{ track.audio_url }}"
+                        data-plays-count="{{ track.plays_count }}"
                         aria-label="Play {{ track.title }}"
                     >▶</button>
                     <div style="min-width: 0;">
