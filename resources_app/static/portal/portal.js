@@ -325,19 +325,49 @@ document.addEventListener('DOMContentLoaded', () => {
         renderFrame();
     }
 
-    function toEmbedUrl(rawUrl) {
+    function getVideoSource(rawUrl) {
         try {
             const url = new URL(rawUrl);
-            if (url.hostname.includes('youtube.com') && url.searchParams.get('v')) {
-                return `https://www.youtube.com/embed/${url.searchParams.get('v')}?autoplay=1`;
+            if (!['http:', 'https:'].includes(url.protocol)) return null;
+
+            const hostname = url.hostname.toLowerCase();
+            let videoId = '';
+            if (hostname === 'youtu.be') {
+                videoId = url.pathname.split('/').filter(Boolean)[0] || '';
+            } else if (hostname === 'youtube.com' || hostname.endsWith('.youtube.com')) {
+                videoId = url.searchParams.get('v') || '';
+                if (!videoId) {
+                    const pathParts = url.pathname.split('/').filter(Boolean);
+                    if (['embed', 'shorts', 'live'].includes(pathParts[0])) {
+                        videoId = pathParts[1] || '';
+                    }
+                }
             }
-            if (url.hostname === 'youtu.be' && url.pathname.length > 1) {
-                return `https://www.youtube.com/embed/${url.pathname.slice(1)}?autoplay=1`;
+
+            if (/^[\w-]{11}$/.test(videoId)) {
+                const embedUrl = new URL(`https://www.youtube.com/embed/${videoId}`);
+                embedUrl.searchParams.set('autoplay', '1');
+                embedUrl.searchParams.set('playsinline', '1');
+                embedUrl.searchParams.set('rel', '0');
+                return { type: 'youtube', url: embedUrl.href };
+            }
+
+            if (/\.(mp4|webm|ogv)$/i.test(url.pathname)) {
+                return { type: 'file', url: url.href };
             }
         } catch (_) {
-            return '';
+            return null;
         }
-        return '';
+        return null;
+    }
+
+    function renderVideoSourceLink(rawUrl) {
+        const link = document.createElement('a');
+        link.href = rawUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'Open original video';
+        return link;
     }
 
     document.querySelectorAll('.js-watch-video').forEach((trigger) => {
@@ -382,16 +412,42 @@ document.addEventListener('DOMContentLoaded', () => {
             if (theaterMeta) {
                 theaterMeta.textContent = `${payload.creator} · ${payload.category} · ${payload.views_count} views`;
             }
-            if (theaterDesc) theaterDesc.textContent = payload.description;
+            if (theaterDesc) {
+                theaterDesc.textContent = payload.description;
+                if (payload.video_url) {
+                    theaterDesc.append(
+                        document.createTextNode(' '),
+                        renderVideoSourceLink(payload.video_url)
+                    );
+                }
+            }
 
             stopShaderDemo();
-            const embed = payload.video_url ? toEmbedUrl(payload.video_url) : '';
-            if (embed && theaterStage) {
-                const iframe = document.createElement('iframe');
-                iframe.src = embed;
-                iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
-                iframe.allowFullscreen = true;
-                theaterStage.replaceChildren(iframe);
+            const source = payload.video_url
+                ? getVideoSource(payload.video_url)
+                : null;
+            if (source && theaterStage) {
+                if (source.type === 'youtube') {
+                    const iframe = document.createElement('iframe');
+                    iframe.src = source.url;
+                    iframe.title = payload.title;
+                    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+                    iframe.allow = 'autoplay; encrypted-media; picture-in-picture; web-share';
+                    iframe.allowFullscreen = true;
+                    theaterStage.replaceChildren(iframe);
+                } else {
+                    const video = document.createElement('video');
+                    video.src = source.url;
+                    video.controls = true;
+                    video.playsInline = true;
+                    video.preload = 'metadata';
+                    theaterStage.replaceChildren(video);
+                }
+            } else if (payload.video_url && theaterStage) {
+                const message = document.createElement('p');
+                message.className = 'video-source-error';
+                message.textContent = 'Unsupported video URL. Use a YouTube link or a direct MP4, WebM, or Ogg video URL.';
+                theaterStage.replaceChildren(message);
             } else {
                 startShaderDemo(payload.accent_color || '#ff1e42', payload.title);
             }
