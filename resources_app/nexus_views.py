@@ -1,6 +1,7 @@
 import re
 
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -113,6 +114,7 @@ class InfernalTrackForm(forms.ModelForm):
         ),
         help_text=(
             'Upload an MP3, OGG, or WAV file up to 50 MB. '
+            'On Vercel, the file uploads directly to Blob storage. '
             'If both a file and URL are provided, the uploaded file is used.'
         ),
     )
@@ -462,8 +464,17 @@ def beats_hub(request):
             'form': form,
             'active_genre': active_genre,
             'genres': genres,
+            'direct_blob_upload': settings.VERCEL,
+            'audio_upload_max_file_bytes': AUDIO_UPLOAD_MAX_FILE_BYTES,
         },
     )
+
+
+@require_GET
+def beat_blob_upload_authorize(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({'detail': 'Authentication required.'}, status=401)
+    return JsonResponse({'authenticated': True})
 
 
 def _track_audio_file_response(track, *, as_attachment=False):

@@ -1488,6 +1488,33 @@ class LokiSpaceNexusTests(TestCase):
         self.assertEqual(play_res.json()['plays_count'], initial_plays + 1)
         self.assertEqual(play_res.json()['synth_preset'], track.synth_preset)
 
+    def test_bloodbeat_blob_upload_authorization_requires_verified_login(self):
+        response = self.client.get('/beats/blob-upload-authorize/')
+        self.assertEqual(response.status_code, 401)
+
+        force_login_verified(self.client, self.user)
+        response = self.client.get('/beats/blob-upload-authorize/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'authenticated': True})
+
+        session = self.client.session
+        session['email_2fa_pending'] = True
+        session.save()
+        response = self.client.get('/beats/blob-upload-authorize/')
+        self.assertEqual(response.status_code, 302)
+
+    @override_settings(VERCEL=True)
+    def test_bloodbeat_hub_uses_direct_blob_upload_on_vercel(self):
+        force_login_verified(self.client, self.user)
+        response = self.client.get('/beats/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-direct-blob-upload="true"')
+        self.assertContains(response, 'data-upload-endpoint="/api/beat-upload"')
+        self.assertRegex(
+            response.content.decode(),
+            r'portal/bloodbeat-upload(?:\.[a-f0-9]+)?\.js',
+        )
+
     def test_bloodbeat_audio_upload_and_url_fallback(self):
         force_login_verified(self.client, self.user)
         with tempfile.TemporaryDirectory() as media_root:
@@ -1553,6 +1580,22 @@ class LokiSpaceNexusTests(TestCase):
         self.assertEqual(
             fallback_track.download_url,
             'https://example.com/fallback.ogg',
+        )
+
+        blob_track = InfernalTrack.objects.create(
+            artist=self.user,
+            title='Blob BloodBeat',
+            audio_url=(
+                'https://store.public.blob.vercel-storage.com/'
+                'tracks/track-random.mp3?version=1'
+            ),
+        )
+        self.assertEqual(
+            blob_track.download_url,
+            (
+                'https://store.public.blob.vercel-storage.com/'
+                'tracks/track-random.mp3?version=1&download=1'
+            ),
         )
 
     def test_bloodbeat_rejects_unsupported_audio_uploads(self):

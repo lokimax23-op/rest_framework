@@ -1,0 +1,18 @@
+{
+  "private": true,
+  "scripts": {
+    "build:bloodbeat": "esbuild resources_app/static/portal/bloodbeat-upload.entry.js --bundle --format=iife --minify --target=es2020 --outfile=resources_app/static/portal/bloodbeat-upload.js",
+    "typecheck:api": "tsc --noEmit --target ES2022 --module ESNext --moduleResolution bundler --lib ES2022,DOM --types node api/beat-upload.ts"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "zod": "^4.6.7"
+  }
+}

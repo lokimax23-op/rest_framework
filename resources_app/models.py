@@ -1,4 +1,4 @@
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from django.conf import settings
 from django.core.validators import FileExtensionValidator
@@ -433,8 +433,22 @@ class InfernalTrack(models.Model):
     def download_url(self):
         if self.audio_file:
             return reverse('beat_download', kwargs={'track_id': self.pk})
-        if self.audio_url and urlsplit(self.audio_url).path.lower().endswith(
-            ('.mp3', '.ogg', '.wav')
-        ):
+        if self.audio_url:
+            parts = urlsplit(self.audio_url)
+            if not parts.path.lower().endswith(('.mp3', '.ogg', '.wav')):
+                return ''
+            if parts.hostname and parts.hostname.endswith(
+                '.public.blob.vercel-storage.com'
+            ):
+                query = [
+                    (key, value)
+                    for key, value in parse_qsl(
+                        parts.query,
+                        keep_blank_values=True,
+                    )
+                    if key != 'download'
+                ]
+                query.append(('download', '1'))
+                return urlunsplit(parts._replace(query=urlencode(query)))
             return self.audio_url
         return ''
