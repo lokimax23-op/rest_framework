@@ -164,6 +164,16 @@ class StudentPortalTests(TestCase):
         self.assertContains(response, 'Python Foundations')
         self.assertContains(response, 'Active Developer Quests')
         self.assertContains(response, 'LokiSpace')
+        self.assertContains(
+            response,
+            '<meta property="og:title" content="LokiSpace | Creator, gaming, and learning community">',
+            html=False,
+        )
+        self.assertContains(
+            response,
+            '<meta property="og:site_name" content="LokiSpace">',
+            html=False,
+        )
 
     def test_starter_courses_are_loaded_by_migration(self):
         expected_codes = {'WEB101', 'PYT101', 'UIX101', 'DBA101', 'CYB101', 'DSA101'}

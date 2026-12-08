@@ -4,7 +4,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="LokiSpace — Dark-demon creator nexus uniting X-Pulse, DemonTube streams, HellForge game dev repos, and BloodBeat audio.">
+    <meta name="description" content="LokiSpace — a creator platform for game development, video streams, community posts, and original music.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="LokiSpace">
+    <meta property="og:title" content="LokiSpace | Creator, gaming, and learning community">
+    <meta property="og:description" content="LokiSpace — a creator platform for game development, video streams, community posts, and original music.">
+    <meta property="og:url" content="{{ request.build_absolute_uri }}">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="LokiSpace | Creator, gaming, and learning community">
+    <meta name="twitter:description" content="LokiSpace — a creator platform for game development, video streams, community posts, and original music.">
     <meta name="csrf-token" content="{{ csrf_token }}">
     <title>{% block title %}LokiSpace{% endblock %} | LokiSpace</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
