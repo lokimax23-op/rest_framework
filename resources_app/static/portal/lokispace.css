@@ -135,6 +135,7 @@ a:hover {
 }
 
 .nav-wrap {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -696,7 +697,7 @@ a:hover {
 
 .card-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
     gap: 1.25rem;
 }
 
@@ -1656,12 +1657,21 @@ textarea:focus {
         display: inline-flex;
     }
 
+    .nav-wrap {
+        flex-wrap: wrap;
+    }
+
+    .nav-actions {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+
     .nav {
         display: none;
         position: absolute;
         left: 16px;
         right: 16px;
-        top: 76px;
+        top: 100%;
         flex-direction: column;
         align-items: stretch;
         padding: 1rem;
@@ -1676,8 +1686,78 @@ textarea:focus {
 }
 
 @media (max-width: 600px) {
+    body.lokispace-body {
+        padding-bottom: 132px;
+    }
+
+    .container {
+        width: min(1240px, calc(100% - 24px));
+    }
+
+    .nav-wrap {
+        row-gap: 0.65rem;
+        padding-top: 0.65rem;
+        padding-bottom: 0.65rem;
+    }
+
+    .nav-menu-toggle {
+        min-height: 42px;
+        padding: 0.45rem 0.6rem;
+    }
+
+    .nav-actions {
+        flex: 1 0 100%;
+        justify-content: flex-start;
+        gap: 0.4rem;
+    }
+
+    .nav-actions > * {
+        max-width: 100%;
+    }
+
+    .nav {
+        left: 0;
+        right: 0;
+    }
+
     .stats-grid {
         grid-template-columns: 1fr;
+    }
+
+    .section {
+        padding: 40px 0;
+    }
+
+    .demon-panel,
+    .profile-card,
+    .subscription-plan,
+    .subscription-action,
+    .assignment-panel,
+    .empty-state,
+    .course-card,
+    .resource-item {
+        padding: 1rem;
+    }
+
+    .search-form {
+        grid-template-columns: 1fr;
+    }
+
+    .search-form .primary-btn {
+        width: 100%;
+    }
+
+    .bloodbeat-deck {
+        left: 8px;
+        right: 8px;
+        bottom: 8px;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.5rem;
+        padding: 0.65rem 0.8rem;
+    }
+
+    .deck-center {
+        min-width: 0;
     }
 
     .newsletter-input-row {
