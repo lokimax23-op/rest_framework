@@ -24,7 +24,7 @@ def _serialized_player_tracks():
                 'duration_seconds': track.duration_seconds,
                 'duration_formatted': track.duration_formatted,
                 'synth_preset': track.synth_preset,
-                'audio_url': track.audio_url,
+                'audio_url': track.playback_url,
                 'plays_count': track.plays_count,
             }
             for track in tracks

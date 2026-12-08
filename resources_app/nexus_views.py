@@ -3,13 +3,20 @@ import re
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db.models import F, Q
-from django.http import JsonResponse
+from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.text import slugify
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
-from .models import DemonVideo, GameRepo, InfernalTrack, PulsePost
+from .models import (
+    AUDIO_UPLOAD_MAX_FILE_BYTES,
+    DemonVideo,
+    GameRepo,
+    InfernalTrack,
+    PulsePost,
+)
 
 
 class PulsePostForm(forms.ModelForm):
@@ -99,10 +106,28 @@ class InfernalTrackForm(forms.ModelForm):
     )
 
     synth_preset = forms.ChoiceField(choices=PRESET_CHOICES)
+    audio_file = forms.FileField(
+        required=False,
+        widget=forms.ClearableFileInput(
+            attrs={'accept': '.mp3,.ogg,.wav,audio/mpeg,audio/ogg,audio/wav'}
+        ),
+        help_text=(
+            'Upload an MP3, OGG, or WAV file up to 50 MB. '
+            'If both a file and URL are provided, the uploaded file is used.'
+        ),
+    )
 
     class Meta:
         model = InfernalTrack
-        fields = ('title', 'album', 'genre', 'bpm', 'synth_preset', 'audio_url')
+        fields = (
+            'title',
+            'album',
+            'genre',
+            'bpm',
+            'synth_preset',
+            'audio_file',
+            'audio_url',
+        )
         widgets = {
             'title': forms.TextInput(attrs={'placeholder': 'Bloodline Overdrive'}),
             'album': forms.TextInput(attrs={'placeholder': 'Abyssal Sessions'}),
@@ -116,6 +141,12 @@ class InfernalTrackForm(forms.ModelForm):
                 }
             ),
         }
+
+    def clean_audio_file(self):
+        audio_file = self.cleaned_data.get('audio_file')
+        if audio_file and audio_file.size > AUDIO_UPLOAD_MAX_FILE_BYTES:
+            raise ValidationError('Audio files must be 50 MB or smaller.')
+        return audio_file
 
 
 def _wants_json(request):
@@ -402,7 +433,7 @@ def beats_hub(request):
     if request.method == 'POST':
         if not request.user.is_authenticated:
             return redirect('login')
-        form = InfernalTrackForm(request.POST)
+        form = InfernalTrackForm(request.POST, request.FILES)
         if form.is_valid():
             track = form.save(commit=False)
             track.artist = request.user
@@ -435,6 +466,32 @@ def beats_hub(request):
     )
 
 
+@require_GET
+def beat_audio(request, track_id):
+    track = get_object_or_404(InfernalTrack, pk=track_id)
+    if not track.audio_file:
+        return JsonResponse(
+            {'detail': 'This track has no uploaded audio file.'},
+            status=404,
+        )
+
+    content_types = {
+        '.mp3': 'audio/mpeg',
+        '.ogg': 'audio/ogg',
+        '.wav': 'audio/wav',
+    }
+    extension = track.audio_file.name.rsplit('.', 1)[-1].lower()
+    filename = track.audio_file.name.rsplit('/', 1)[-1]
+    return FileResponse(
+        track.audio_file.open('rb'),
+        content_type=content_types.get(
+            f'.{extension}',
+            'application/octet-stream',
+        ),
+        filename=filename,
+    )
+
+
 @require_POST
 def beat_play(request, track_id):
     track = get_object_or_404(InfernalTrack, pk=track_id)
@@ -452,7 +509,7 @@ def beat_play(request, track_id):
             'bpm': track.bpm,
             'duration_seconds': track.duration_seconds,
             'synth_preset': track.synth_preset,
-            'audio_url': track.audio_url,
+            'audio_url': track.playback_url,
             'plays_count': track.plays_count,
         }
     )

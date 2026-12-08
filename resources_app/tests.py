@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 import re
+import tempfile
 from io import BytesIO
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -1471,6 +1472,77 @@ class LokiSpaceNexusTests(TestCase):
         self.assertEqual(play_res.status_code, 200)
         self.assertEqual(play_res.json()['plays_count'], initial_plays + 1)
         self.assertEqual(play_res.json()['synth_preset'], track.synth_preset)
+
+    def test_bloodbeat_audio_upload_and_url_fallback(self):
+        force_login_verified(self.client, self.user)
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                response = self.client.post(
+                    '/beats/',
+                    {
+                        'title': 'Uploaded BloodBeat',
+                        'album': 'Test Album',
+                        'genre': 'Test',
+                        'bpm': 128,
+                        'synth_preset': 'crimson_boss',
+                        'audio_file': SimpleUploadedFile(
+                            'uploaded-track.mp3',
+                            b'ID3 audio sample',
+                            content_type='audio/mpeg',
+                        ),
+                        'audio_url': 'https://example.com/fallback.mp3',
+                    },
+                )
+                self.assertRedirects(response, '/beats/')
+
+                track = InfernalTrack.objects.get(title='Uploaded BloodBeat')
+                audio_url = f'/beats/{track.pk}/audio/'
+                page = self.client.get('/beats/')
+                self.assertContains(page, f'data-audio-url="{audio_url}"')
+
+                play_res = self.client.post(f'/beats/{track.pk}/play/')
+                self.assertEqual(play_res.json()['audio_url'], audio_url)
+
+                audio_res = self.client.get(audio_url)
+                self.assertEqual(audio_res.status_code, 200)
+                self.assertEqual(audio_res['Content-Type'], 'audio/mpeg')
+                self.assertEqual(
+                    b''.join(audio_res.streaming_content),
+                    b'ID3 audio sample',
+                )
+
+        fallback_track = InfernalTrack.objects.create(
+            artist=self.user,
+            title='URL Fallback BloodBeat',
+            audio_url='https://example.com/fallback.ogg',
+        )
+        self.assertEqual(
+            fallback_track.playback_url,
+            'https://example.com/fallback.ogg',
+        )
+
+    def test_bloodbeat_rejects_unsupported_audio_uploads(self):
+        force_login_verified(self.client, self.user)
+        response = self.client.post(
+            '/beats/',
+            {
+                'title': 'Invalid BloodBeat',
+                'album': 'Test Album',
+                'genre': 'Test',
+                'bpm': 128,
+                'synth_preset': 'crimson_boss',
+                'audio_file': SimpleUploadedFile(
+                    'not-audio.txt',
+                    b'not audio',
+                    content_type='text/plain',
+                ),
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            InfernalTrack.objects.filter(title='Invalid BloodBeat').exists()
+        )
 
     @override_settings(VERCEL=True)
     @patch('rest.wsgi.call_command')

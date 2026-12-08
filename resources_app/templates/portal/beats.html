@@ -31,7 +31,7 @@
                         data-track-bpm="{{ track.bpm }}"
                         data-track-duration="{{ track.duration_seconds }}"
                         data-synth-preset="{{ track.synth_preset }}"
-                        data-audio-url="{{ track.audio_url }}"
+                        data-audio-url="{{ track.playback_url }}"
                         data-plays-count="{{ track.plays_count }}"
                         aria-label="Play {{ track.title }}"
                     >▶</button>
@@ -51,7 +51,7 @@
         </div>
 
         {% if user.is_authenticated %}
-        <form method="post" class="demon-panel portal-form" style="max-width: 660px;">
+        <form method="post" enctype="multipart/form-data" class="demon-panel portal-form" style="max-width: 660px;">
             {% csrf_token %}
             <p class="eyebrow">Master Track</p>
             <h2 style="font-family: var(--font-display); margin: 0;">Drop a Track to BloodBeat</h2>
@@ -59,6 +59,7 @@
             <div class="form-field">
                 <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                 {{ field }}
+                {% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}
                 {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
             </div>
             {% endfor %}

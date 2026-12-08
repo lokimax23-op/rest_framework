@@ -41,9 +41,10 @@ secrets in chat.
 The included Blueprint uses Render's free web-service and database plans for
 evaluation. Free databases are temporary and can expire; choose a paid,
 persistent PostgreSQL plan for real users. SQLite and the checked-in local
-database are not used on Render. Uploaded profile images are stored on the
-service filesystem by default and may not persist across deploys; use persistent
-object storage or a paid persistent disk before relying on profile uploads.
+database are not used on Render. Uploaded profile images and BloodBeat audio
+are stored on the service filesystem by default and may not persist across
+deploys; use persistent object storage or a paid persistent disk before relying
+on uploaded media.
 
 If deploying an existing manually-created Render service, configure its
 `DATABASE_URL` to point to a persistent PostgreSQL database, then run

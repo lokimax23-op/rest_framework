@@ -1,10 +1,13 @@
 from django.conf import settings
+from django.core.validators import FileExtensionValidator
 from django.db import models
+from django.urls import reverse
 
 
 ASSIGNMENT_ATTACHMENT_MAX_FILE_BYTES = 4 * 1024 * 1024
 ASSIGNMENT_ATTACHMENT_MAX_FILES = 5
 ASSIGNMENT_ATTACHMENT_MAX_TOTAL_BYTES = 4 * 1024 * 1024
+AUDIO_UPLOAD_MAX_FILE_BYTES = 50 * 1024 * 1024
 
 
 class StudentProfile(models.Model):
@@ -390,6 +393,11 @@ class InfernalTrack(models.Model):
     bpm = models.PositiveIntegerField(default=128)
     duration_seconds = models.PositiveIntegerField(default=192)
     synth_preset = models.CharField(max_length=32, default='crimson_boss')
+    audio_file = models.FileField(
+        upload_to='tracks/',
+        blank=True,
+        validators=[FileExtensionValidator(['mp3', 'ogg', 'wav'])],
+    )
     audio_url = models.URLField(blank=True)
     plays_count = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -404,3 +412,9 @@ class InfernalTrack(models.Model):
     def duration_formatted(self):
         minutes, seconds = divmod(self.duration_seconds, 60)
         return f'{minutes}:{seconds:02d}'
+
+    @property
+    def playback_url(self):
+        if self.audio_file:
+            return reverse('beat_audio', kwargs={'track_id': self.pk})
+        return self.audio_url
