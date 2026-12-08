@@ -1,12 +1,12 @@
 :root {
-    --hiit-navy: #102542;
-    --hiit-blue: #1456a0;
-    --hiit-gold: #f0a51a;
-    --hiit-pale: #edf4fb;
+    --loki-navy: #102542;
+    --loki-blue: #1456a0;
+    --loki-gold: #f0a51a;
+    --loki-pale: #edf4fb;
 }
 
 .cdl-navbar {
-    background: var(--hiit-navy);
+    background: var(--loki-navy);
 }
 
 .cdl-navbar .brand {
@@ -42,7 +42,7 @@
 .hero h1,
 .page-banner h1 {
     max-width: 800px;
-    color: var(--hiit-navy);
+    color: var(--loki-navy);
 }
 
 .hero-card h2 {
@@ -55,23 +55,23 @@
 
 .primary-btn {
     border: 0;
-    background: var(--hiit-blue);
+    background: var(--loki-blue);
     cursor: pointer;
     font: inherit;
 }
 
 .primary-btn:hover {
-    background: var(--hiit-navy);
+    background: var(--loki-navy);
 }
 
 .eyebrow {
-    color: var(--hiit-blue);
+    color: var(--loki-blue);
 }
 
 .text-link,
 .card-footer a,
 .auth-switch a {
-    color: var(--hiit-blue);
+    color: var(--loki-blue);
     font-weight: 700;
     text-decoration: none;
 }
@@ -95,7 +95,7 @@
 }
 
 .page-banner {
-    background: var(--hiit-pale);
+    background: var(--loki-pale);
     padding: 3.5rem 0;
 }
 
@@ -140,7 +140,7 @@
 
 .course-card-live {
     min-height: 280px;
-    border-top: 4px solid var(--hiit-gold);
+    border-top: 4px solid var(--loki-gold);
 }
 
 .course-card-top {
@@ -163,7 +163,7 @@
 
 .course-card h2,
 .course-card h3 {
-    color: var(--hiit-navy);
+    color: var(--loki-navy);
 }
 
 .course-card > p {
@@ -172,7 +172,7 @@
 
 .course-card .course-instructor {
     margin-top: auto;
-    color: var(--hiit-blue);
+    color: var(--loki-blue);
     font-size: .9rem;
     font-weight: 700;
 }
@@ -190,7 +190,7 @@
     border: 0;
     padding: 0;
     background: none;
-    color: var(--hiit-blue);
+    color: var(--loki-blue);
     cursor: pointer;
     font: inherit;
     font-weight: 700;
@@ -200,7 +200,7 @@
     border-radius: 999px;
     padding: .28rem .65rem;
     background: #e7edf4;
-    color: var(--hiit-navy);
+    color: var(--loki-navy);
     font-size: .75rem;
     font-weight: 700;
 }
@@ -256,7 +256,7 @@
     place-items: center;
     margin-bottom: 1rem;
     border-radius: 50%;
-    background: var(--hiit-blue);
+    background: var(--loki-blue);
     color: #fff;
     font-size: 1.25rem;
     font-weight: 800;
@@ -314,7 +314,7 @@
 .assignment-panel h2,
 .assignment-panel h3,
 .assignment-panel h4 {
-    color: var(--hiit-navy);
+    color: var(--loki-navy);
 }
 
 .assignment-panel h3 {
@@ -359,7 +359,7 @@
 .auth-section {
     min-height: 70vh;
     padding: 4rem 1rem;
-    background: var(--hiit-pale);
+    background: var(--loki-pale);
 }
 
 .auth-card {
@@ -374,7 +374,7 @@
 
 .auth-card h1 {
     margin-bottom: .6rem;
-    color: var(--hiit-navy);
+    color: var(--loki-navy);
     font-size: clamp(1.8rem, 4vw, 2.5rem);
 }
 
@@ -412,7 +412,7 @@
 
 .form-field input:focus,
 .search-form input:focus {
-    border-color: var(--hiit-blue);
+    border-color: var(--loki-blue);
     outline: 3px solid rgba(20, 86, 160, .16);
 }
 
@@ -494,7 +494,7 @@
 
 .membership-callout h2,
 .newsletter-form h3 {
-    color: var(--hiit-navy);
+    color: var(--loki-navy);
 }
 
 .membership-callout > div > p:not(.eyebrow),
@@ -512,7 +512,7 @@
 .newsletter-form {
     padding: 1.4rem;
     border-radius: 14px;
-    background: var(--hiit-pale);
+    background: var(--loki-pale);
 }
 
 .newsletter-input-row {
@@ -553,12 +553,12 @@
 
 .subscription-plan h2,
 .subscription-action h2 {
-    color: var(--hiit-navy);
+    color: var(--loki-navy);
 }
 
 .subscription-price {
     margin: 1.3rem 0;
-    color: var(--hiit-navy);
+    color: var(--loki-navy);
     font-size: 2.7rem;
     font-weight: 800;
 }
@@ -647,7 +647,7 @@
     padding: .8rem 1rem;
     border-radius: 8px;
     background: #e8f2ff;
-    color: var(--hiit-navy);
+    color: var(--loki-navy);
     transition: opacity .4s ease;
 }
 
@@ -690,7 +690,7 @@
 .nav-menu-toggle:focus-visible,
 .cdl-navbar .nav a:focus-visible,
 .btn-logout:focus-visible {
-    outline: 3px solid var(--hiit-gold);
+    outline: 3px solid var(--loki-gold);
     outline-offset: 3px;
 }
 

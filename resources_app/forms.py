@@ -87,7 +87,7 @@ class InstructorApplicationForm(forms.ModelForm):
         }
 
 
-class HiiTSocialSignupForm(SocialSignupForm):
+class LokiSpaceSocialSignupForm(SocialSignupForm):
     phone = forms.CharField(max_length=15)
     gender = forms.ChoiceField(choices=StudentProfile.Gender.choices)
 

@@ -1555,7 +1555,7 @@ class SubscriptionAndGoogleAuthTests(TestCase):
         )
         sent_request = mock_urlopen.call_args.args[0]
         headers = {k.lower(): v for k, v in sent_request.header_items()}
-        self.assertEqual(headers.get('user-agent'), 'HiiT-Learning-Hub/1.0')
+        self.assertEqual(headers.get('user-agent'), 'LokiSpace/1.0')
         self.assertEqual(headers.get('accept'), 'application/json')
         payload = json.loads(sent_request.data.decode())
         self.assertEqual(payload['amount'], 500_000)
@@ -1607,7 +1607,7 @@ class SubscriptionAndGoogleAuthTests(TestCase):
         self.assertRedirects(response, '/membership/')
         sent_request = mock_urlopen.call_args.args[0]
         headers = {k.lower(): v for k, v in sent_request.header_items()}
-        self.assertEqual(headers.get('user-agent'), 'HiiT-Learning-Hub/1.0')
+        self.assertEqual(headers.get('user-agent'), 'LokiSpace/1.0')
         subscription = PortalSubscription.objects.get(user=self.user)
         self.assertEqual(subscription.status, PortalSubscription.Status.ACTIVE)
         self.assertEqual(subscription.provider_subscription_id, 'SUB_existing')

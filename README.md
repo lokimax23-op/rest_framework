@@ -1,4 +1,4 @@
-# HiiT Student Course Management & Resource Portal
+# LokiSpace Learning Platform
 
 ## Local setup
 
@@ -28,7 +28,7 @@ secrets in chat.
    validation and CSRF, including when Render assigns a generated `onrender.com`
    hostname.
 4. Set the Google OAuth authorized redirect URI to
-   `https://hiit-learning-hub.onrender.com/accounts/google/login/callback/`.
+   `https://<your-host>/accounts/google/login/callback/`.
    Update `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` if using a custom domain.
 5. Create the first production admin from the service's Shell:
 
@@ -36,7 +36,7 @@ secrets in chat.
    python manage.py createsuperuser
    ```
 
-   Then visit `https://hiit-learning-hub.onrender.com/admin/`.
+   Then visit `https://<your-host>/admin/`.
 
 The included Blueprint uses Render's free web-service and database plans for
 evaluation. Free databases are temporary and can expire; choose a paid,
@@ -126,8 +126,8 @@ http://127.0.0.1:8000/accounts/google/login/callback/
 ```
 
 The Google sign-in button appears when both values are configured. First-time
-Google users are asked for their HiiT phone number and gender to create their
-student profile.
+Google users are asked for their phone number and gender to create their
+LokiSpace student profile.
 
 ## Newsletter
 
@@ -166,7 +166,7 @@ instructors/staff can download a submission's files. Instructors can review
 submissions and grade them from that course page; staff can manage all courses.
 Assignment and submission records are also available in Django admin.
 
-## Paid HiiT Plus membership
+## Paid LokiSpace Covenant Pro membership
 
 The monthly membership is **₦5,000**. Course browsing and course enrollment are
 separate from the optional portal membership.

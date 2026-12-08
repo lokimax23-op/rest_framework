@@ -193,7 +193,7 @@ ACCOUNT_LOGIN_METHODS = {'username', 'email'}
 ACCOUNT_SIGNUP_FIELDS = ['email*', 'username*', 'password1*', 'password2*']
 ACCOUNT_EMAIL_VERIFICATION = 'mandatory'
 SOCIALACCOUNT_FORMS = {
-    'signup': 'resources_app.forms.HiiTSocialSignupForm',
+    'signup': 'resources_app.forms.LokiSpaceSocialSignupForm',
 }
 SOCIALACCOUNT_LOGIN_ON_GET = False
 SOCIALACCOUNT_PROVIDERS = {

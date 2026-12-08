@@ -12,7 +12,7 @@ from django.urls import reverse
 from .models import PortalSubscription
 
 
-PAYSTACK_USER_AGENT = 'HiiT-Learning-Hub/1.0'
+PAYSTACK_USER_AGENT = 'LokiSpace/1.0'
 
 
 def payment_mode(secret_key):
@@ -315,7 +315,7 @@ def create_stripe_checkout(request, checkout) -> str:
             {
                 'price_data': {
                     'currency': 'ngn',
-                    'product_data': {'name': 'HiiT Learning Hub Monthly'},
+                    'product_data': {'name': 'LokiSpace Covenant Pro Monthly'},
                     'unit_amount': settings.PORTAL_SUBSCRIPTION_AMOUNT_KOBO,
                     'recurring': {'interval': 'month'},
                 },

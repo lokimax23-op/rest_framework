@@ -921,7 +921,7 @@ def paystack_return(request):
     )
     checkout.status = SubscriptionCheckout.Status.SUCCEEDED
     checkout.save(update_fields=['status'])
-    messages.success(request, 'Your HiiT monthly membership is active.')
+    messages.success(request, 'Your LokiSpace monthly membership is active.')
     return redirect('subscription_manage')
 
 
@@ -972,7 +972,7 @@ def stripe_return(request):
     )
     checkout.status = SubscriptionCheckout.Status.SUCCEEDED
     checkout.save(update_fields=['status'])
-    messages.success(request, 'Your HiiT monthly membership is active.')
+    messages.success(request, 'Your LokiSpace monthly membership is active.')
     return redirect('subscription_manage')
 
 

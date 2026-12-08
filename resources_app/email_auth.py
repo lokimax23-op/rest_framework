@@ -62,7 +62,7 @@ def send_account_activity_notification(user, activity):
         if sent != 1:
             raise OSError('The account activity email was not accepted for delivery.')
     except (OSError, smtplib.SMTPException, ValueError):
-        logger.exception('Could not send a HiiT account activity email.')
+        logger.exception('Could not send a LokiSpace account activity email.')
         return False
     return True
 
