@@ -809,19 +809,60 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const footer = makeElement('div', 'card-footer');
                 footer.append(makeElement('span', '', `${course.duration_weeks} weeks`));
+                footer.append(
+                    makeElement('span', '', `Enrollment: ₦${course.enrollment_price_ngn}`)
+                );
+                if (course.can_manage) {
+                    const manageLink = makeElement('a', 'text-link', 'Manage assignments');
+                    manageLink.href = course.assignments_url;
+                    footer.append(manageLink);
+                }
                 if (authenticated) {
-                    const form = document.createElement('form');
-                    form.method = 'post';
-                    form.action = course.enrollment_url;
-                    const csrf = document.createElement('input');
-                    csrf.type = 'hidden';
-                    csrf.name = 'csrfmiddlewaretoken';
-                    csrf.value = csrfToken;
-                    form.append(csrf);
-                    const enroll = makeElement('button', 'text-button', 'Enroll');
-                    enroll.type = 'submit';
-                    form.append(enroll);
-                    footer.append(form);
+                    if (course.is_enrolled) {
+                        const openLink = makeElement('a', 'text-link', 'Open course');
+                        openLink.href = course.assignments_url;
+                        footer.append(openLink);
+                    } else if (course.can_manage) {
+                        footer.append(makeElement('span', 'muted-text', 'Instructor access'));
+                    } else {
+                        const addPaymentForm = (provider, mode) => {
+                            const form = document.createElement('form');
+                            form.method = 'post';
+                            form.action = course.enrollment_url;
+                            const csrf = document.createElement('input');
+                            csrf.type = 'hidden';
+                            csrf.name = 'csrfmiddlewaretoken';
+                            csrf.value = csrfToken;
+                            const providerInput = document.createElement('input');
+                            providerInput.type = 'hidden';
+                            providerInput.name = 'provider';
+                            providerInput.value = provider;
+                            const button = makeElement(
+                                'button',
+                                'text-button',
+                                `Pay with ${provider[0].toUpperCase()}${provider.slice(1)} (${mode})`
+                            );
+                            button.type = 'submit';
+                            form.append(csrf, providerInput, button);
+                            footer.append(form);
+                        };
+
+                        if (course.paystack_mode) {
+                            addPaymentForm('paystack', course.paystack_mode);
+                        }
+                        if (course.stripe_mode) {
+                            addPaymentForm('stripe', course.stripe_mode);
+                        }
+                        if (!course.paystack_mode && !course.stripe_mode) {
+                            footer.append(
+                                makeElement(
+                                    'span',
+                                    'muted-text',
+                                    'Enrollment payments are currently unavailable.'
+                                )
+                            );
+                        }
+                    }
                 } else {
                     const loginLink = makeElement('a', '', 'Log in to enroll');
                     loginLink.href = '/accounts/login/?next=/courses/';

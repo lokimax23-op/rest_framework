@@ -135,6 +135,25 @@ The homepage newsletter form saves a unique email subscription in the portal
 database. Manage subscriber records from Django admin. Email campaign delivery
 is not configured by this feature.
 
+## Course enrollment and instructor verification
+
+Applicants sign in and submit their teaching qualifications, experience, and
+motivation at `/teach/apply/`. Staff review applications in Django admin under
+**Instructor applications**, approving or rejecting them with the list actions.
+After approval, assign the instructor to a course in the course's admin form;
+only approved applicants are available for assignment, and only verified,
+assigned instructors can manage that course.
+
+Each course has its own one-time enrollment price, initially **₦5,000**.
+Administrators can change the price in the course form. Students are enrolled
+only after Paystack or Stripe confirms the exact course fee; this purchase is
+separate from the optional monthly membership. Paystack course payments need a
+valid `PAYSTACK_SECRET_KEY` but do not use the recurring `PAYSTACK_PLAN_CODE`.
+Stripe course payments use the configured Stripe secret and webhook signing
+secret. Configure Paystack's `charge.success` and Stripe's
+`checkout.session.completed` events at the webhook URL described below so
+enrollment is granted even if the student does not return from checkout.
+
 ## Course assignments
 
 Course instructors and staff can open a course's **Manage assignments** page
@@ -184,8 +203,9 @@ configured webhooks.
 
 - `/` — portal home and newsletter signup
 - `/courses/` — searchable course catalog
+- `/teach/apply/` — instructor application and status
 - `/membership/` — paid membership status and checkout
 - `/accounts/login/` — username/password login and configured Google sign-in
 - `/accounts/google/login/` — Google OAuth initiation
 - `/dashboard/` — student dashboard
-- `/admin/` — staff course and subscriber administration
+- `/admin/` — staff instructor verification, course, and subscriber administration

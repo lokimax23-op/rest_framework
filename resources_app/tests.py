@@ -4,7 +4,8 @@ import json
 import re
 import tempfile
 from io import BytesIO
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
 from django.contrib.auth import get_user_model
@@ -21,9 +22,11 @@ from .models import (
     AssignmentSubmissionAttachment,
     Course,
     CourseAssignment,
+    CourseEnrollmentPayment,
     DemonVideo,
     Enrollment,
     GameRepo,
+    InstructorApplication,
     InfernalTrack,
     LearningResource,
     NewsletterSubscription,
@@ -172,7 +175,11 @@ class StudentPortalTests(TestCase):
         )
 
     def test_homepage_shows_course_enrollment_activity(self):
-        Enrollment.objects.create(student=self.profile, course=self.course)
+        Enrollment.objects.create(
+            student=self.profile,
+            course=self.course,
+            status=Enrollment.Status.ACTIVE,
+        )
 
         response = self.client.get('/')
 
@@ -259,7 +266,11 @@ class StudentPortalTests(TestCase):
         self.assertNotIn('_auth_user_id', self.client.session)
 
     def test_authenticated_student_sees_enrollments(self):
-        Enrollment.objects.create(student=self.profile, course=self.course)
+        Enrollment.objects.create(
+            student=self.profile,
+            course=self.course,
+            status=Enrollment.Status.ACTIVE,
+        )
         force_login_verified(self.client, self.user)
 
         response = self.client.get('/dashboard/')
@@ -280,17 +291,290 @@ class StudentPortalTests(TestCase):
         self.assertRedirects(response, '/courses/')
         self.assertFalse(Enrollment.objects.exists())
 
-    def test_student_can_enroll_once_and_existing_enrollment_is_not_duplicated(self):
+    @override_settings(PAYSTACK_SECRET_KEY='sk_test_course')
+    @patch('resources_app.portal_views.create_paystack_course_checkout')
+    @patch('resources_app.portal_views.verify_paystack_transaction')
+    def test_course_enrollment_waits_for_verified_payment(
+        self,
+        verify_payment,
+        create_checkout,
+    ):
+        create_checkout.return_value = 'https://checkout.paystack.com/course'
         force_login_verified(self.client, self.user)
 
-        response = self.client.post(f'/courses/{self.course.pk}/enroll/')
-        self.assertRedirects(response, '/dashboard/')
+        response = self.client.post(
+            f'/courses/{self.course.pk}/enroll/',
+            {'provider': CourseEnrollmentPayment.Provider.PAYSTACK},
+        )
+        self.assertRedirects(
+            response,
+            'https://checkout.paystack.com/course',
+            fetch_redirect_response=False,
+        )
+        checkout = CourseEnrollmentPayment.objects.get()
+        self.assertEqual(checkout.amount_ngn, 5000)
+        self.assertEqual(checkout.status, CourseEnrollmentPayment.Status.PENDING)
+        self.assertFalse(Enrollment.objects.exists())
+
+        verify_payment.return_value = {
+            'reference': checkout.reference,
+            'status': 'success',
+            'amount': 500_000,
+            'currency': 'NGN',
+            'customer': {'email': self.user.email},
+        }
+        response = self.client.get(
+            '/courses/paystack/return/',
+            {'reference': checkout.reference},
+        )
+        self.assertRedirects(
+            response,
+            f'/courses/{self.course.pk}/assignments/',
+        )
+
         enrollment = Enrollment.objects.get(student=self.profile, course=self.course)
         self.assertEqual(enrollment.status, Enrollment.Status.ACTIVE)
-
-        response = self.client.post(f'/courses/{self.course.pk}/enroll/')
-        self.assertRedirects(response, '/dashboard/')
         self.assertEqual(Enrollment.objects.filter(student=self.profile).count(), 1)
+        checkout.refresh_from_db()
+        self.assertEqual(checkout.status, CourseEnrollmentPayment.Status.SUCCEEDED)
+
+    @override_settings(PAYSTACK_SECRET_KEY='sk_test_course', PAYSTACK_PLAN_CODE='')
+    @patch('resources_app.payments.urlopen')
+    def test_paystack_course_checkout_is_one_time_and_uses_course_fee(
+        self,
+        mock_urlopen,
+    ):
+        force_login_verified(self.client, self.user)
+        mock_urlopen.return_value.__enter__.return_value = BytesIO(
+            json.dumps(
+                {
+                    'status': True,
+                    'data': {
+                        'authorization_url': 'https://checkout.paystack.com/course',
+                        'access_code': 'access-course',
+                    },
+                }
+            ).encode()
+        )
+
+        response = self.client.post(
+            f'/courses/{self.course.pk}/enroll/',
+            {'provider': CourseEnrollmentPayment.Provider.PAYSTACK},
+        )
+
+        self.assertRedirects(
+            response,
+            'https://checkout.paystack.com/course',
+            fetch_redirect_response=False,
+        )
+        api_request = mock_urlopen.call_args.args[0]
+        payload = json.loads(api_request.data)
+        self.assertEqual(payload['amount'], 500_000)
+        self.assertEqual(payload['currency'], 'NGN')
+        self.assertNotIn('plan', payload)
+        checkout = CourseEnrollmentPayment.objects.get()
+        self.assertEqual(
+            checkout.checkout_url,
+            'https://checkout.paystack.com/course',
+        )
+        self.assertFalse(Enrollment.objects.exists())
+
+    @override_settings(
+        STRIPE_SECRET_KEY='sk_test_course',
+        STRIPE_WEBHOOK_SECRET='whsec_course',
+    )
+    @patch('resources_app.payments.stripe.checkout.Session.create')
+    def test_stripe_course_checkout_uses_one_time_course_fee(self, create_session):
+        force_login_verified(self.client, self.user)
+        create_session.return_value = SimpleNamespace(
+            id='cs_course_checkout',
+            url='https://checkout.stripe.com/course',
+        )
+
+        response = self.client.post(
+            f'/courses/{self.course.pk}/enroll/',
+            {'provider': CourseEnrollmentPayment.Provider.STRIPE},
+        )
+
+        self.assertRedirects(
+            response,
+            'https://checkout.stripe.com/course',
+            fetch_redirect_response=False,
+        )
+        checkout_kwargs = create_session.call_args.kwargs
+        self.assertEqual(checkout_kwargs['mode'], 'payment')
+        line_item = checkout_kwargs['line_items'][0]
+        self.assertEqual(line_item['price_data']['unit_amount'], 500_000)
+        self.assertNotIn('recurring', line_item['price_data'])
+        checkout = CourseEnrollmentPayment.objects.get()
+        self.assertEqual(checkout.provider_checkout_id, 'cs_course_checkout')
+        self.assertFalse(Enrollment.objects.exists())
+
+    @override_settings(PAYSTACK_SECRET_KEY='sk_test_course')
+    @patch('resources_app.portal_views.verify_paystack_transaction')
+    def test_course_enrollment_rejects_mismatched_payment_amount(
+        self,
+        verify_payment,
+    ):
+        force_login_verified(self.client, self.user)
+        checkout = CourseEnrollmentPayment.objects.create(
+            student=self.profile,
+            course=self.course,
+            provider=CourseEnrollmentPayment.Provider.PAYSTACK,
+            reference='course-payment-amount-check',
+            amount_ngn=5000,
+        )
+        verify_payment.return_value = {
+            'reference': checkout.reference,
+            'status': 'success',
+            'amount': 100,
+            'currency': 'NGN',
+            'customer': {'email': self.user.email},
+        }
+
+        response = self.client.get(
+            '/courses/paystack/return/',
+            {'reference': checkout.reference},
+        )
+
+        self.assertRedirects(response, '/courses/')
+        self.assertFalse(Enrollment.objects.exists())
+        checkout.refresh_from_db()
+        self.assertEqual(checkout.status, CourseEnrollmentPayment.Status.FAILED)
+
+    @override_settings(
+        STRIPE_SECRET_KEY='sk_test_course',
+        STRIPE_WEBHOOK_SECRET='whsec_course',
+    )
+    @patch('resources_app.portal_views.stripe.checkout.Session.retrieve')
+    def test_stripe_course_return_enrolls_only_after_confirmed_payment(
+        self,
+        retrieve_session,
+    ):
+        force_login_verified(self.client, self.user)
+        checkout = CourseEnrollmentPayment.objects.create(
+            student=self.profile,
+            course=self.course,
+            provider=CourseEnrollmentPayment.Provider.STRIPE,
+            reference='stripe-course-reference',
+            provider_checkout_id='cs_course_test',
+            amount_ngn=5000,
+        )
+        session = Mock()
+        session.id = 'cs_course_test'
+        session.metadata = {'course_payment_id': str(checkout.pk)}
+        session.status = 'complete'
+        session.payment_status = 'paid'
+        session.amount_total = 500_000
+        session.currency = 'ngn'
+        session.client_reference_id = str(self.user.pk)
+        retrieve_session.return_value = session
+
+        response = self.client.get(
+            '/courses/stripe/return/',
+            {'session_id': session.id},
+        )
+
+        self.assertRedirects(
+            response,
+            f'/courses/{self.course.pk}/assignments/',
+        )
+        self.assertTrue(
+            Enrollment.objects.filter(
+                student=self.profile,
+                course=self.course,
+                status=Enrollment.Status.ACTIVE,
+            ).exists()
+        )
+
+    @override_settings(PAYSTACK_SECRET_KEY='sk_test_course_webhook')
+    def test_paystack_course_webhook_confirms_enrollment(self):
+        checkout = CourseEnrollmentPayment.objects.create(
+            student=self.profile,
+            course=self.course,
+            provider=CourseEnrollmentPayment.Provider.PAYSTACK,
+            reference='paystack-course-webhook',
+            amount_ngn=5000,
+        )
+        payload = json.dumps(
+            {
+                'event': 'charge.success',
+                'data': {
+                    'reference': checkout.reference,
+                    'status': 'success',
+                    'amount': 500_000,
+                    'currency': 'NGN',
+                    'customer': {'email': self.user.email},
+                },
+            }
+        ).encode()
+        signature = hmac.new(
+            b'sk_test_course_webhook',
+            payload,
+            hashlib.sha512,
+        ).hexdigest()
+
+        response = self.client.post(
+            '/webhooks/paystack/',
+            data=payload,
+            content_type='application/json',
+            HTTP_X_PAYSTACK_SIGNATURE=signature,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        checkout.refresh_from_db()
+        self.assertEqual(checkout.status, CourseEnrollmentPayment.Status.SUCCEEDED)
+        self.assertTrue(
+            Enrollment.objects.filter(
+                student=self.profile,
+                course=self.course,
+                status=Enrollment.Status.ACTIVE,
+            ).exists()
+        )
+
+    @override_settings(STRIPE_WEBHOOK_SECRET='whsec_course')
+    @patch('resources_app.portal_views.stripe.Webhook.construct_event')
+    def test_stripe_course_webhook_confirms_enrollment(self, construct_event):
+        checkout = CourseEnrollmentPayment.objects.create(
+            student=self.profile,
+            course=self.course,
+            provider=CourseEnrollmentPayment.Provider.STRIPE,
+            reference='stripe-course-webhook',
+            provider_checkout_id='cs_course_webhook',
+            amount_ngn=5000,
+        )
+        construct_event.return_value = SimpleNamespace(
+            type='checkout.session.completed',
+            data=SimpleNamespace(
+                object={
+                    'id': checkout.provider_checkout_id,
+                    'mode': 'payment',
+                    'payment_status': 'paid',
+                    'amount_total': 500_000,
+                    'currency': 'ngn',
+                    'client_reference_id': str(self.user.pk),
+                    'metadata': {'course_payment_id': str(checkout.pk)},
+                }
+            ),
+        )
+
+        response = self.client.post(
+            '/webhooks/stripe/',
+            data=b'{}',
+            content_type='application/json',
+            HTTP_STRIPE_SIGNATURE='test-signature',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        checkout.refresh_from_db()
+        self.assertEqual(checkout.status, CourseEnrollmentPayment.Status.SUCCEEDED)
+        self.assertTrue(
+            Enrollment.objects.filter(
+                student=self.profile,
+                course=self.course,
+                status=Enrollment.Status.ACTIVE,
+            ).exists()
+        )
 
     @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
     def test_student_registration_sends_verification_email(self):
@@ -420,6 +704,115 @@ class StudentPortalTests(TestCase):
         self.assertFalse(get_user_model().objects.filter(username='duplicate').exists())
 
 
+class InstructorApplicationTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='prospectiveteacher',
+            email='teacher@example.com',
+            password='TeacherPass!882',
+        )
+        StudentProfile.objects.create(
+            user=self.user,
+            phone='08012345678',
+            gender=StudentProfile.Gender.PREFER_NOT_TO_SAY,
+        )
+        self.course = Course.objects.create(
+            code='TEA101',
+            title='Teaching Course',
+            description='Course used to test verified instructor access.',
+        )
+
+    def test_application_requires_login(self):
+        response = self.client.get('/teach/apply/')
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/accounts/login/', response.url)
+
+    def test_admin_approval_is_required_before_teacher_can_manage_courses(self):
+        force_login_verified(self.client, self.user)
+        response = self.client.post(
+            '/teach/apply/',
+            {
+                'qualifications': 'BSc Education',
+                'experience': 'Five years teaching programming.',
+                'motivation': 'I want to teach Python.',
+                'credential_url': 'https://example.com/credentials',
+            },
+        )
+        self.assertRedirects(response, '/teach/apply/')
+        application = InstructorApplication.objects.get(user=self.user)
+        self.assertEqual(
+            application.status,
+            InstructorApplication.Status.PENDING,
+        )
+        self.course.instructor = self.user
+        self.course.save(update_fields=['instructor'])
+
+        response = self.client.get(
+            f'/courses/{self.course.pk}/assignments/'
+        )
+        self.assertEqual(response.status_code, 403)
+
+        admin_user = get_user_model().objects.create_superuser(
+            username='teacheradmin',
+            email='teacheradmin@example.com',
+            password='AdminPass!882',
+        )
+        force_login_verified(self.client, admin_user)
+        response = self.client.get('/admin/resources_app/course/add/')
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'prospectiveteacher')
+        response = self.client.post(
+            '/admin/resources_app/instructorapplication/',
+            {
+                'action': 'approve_applications',
+                '_selected_action': [str(application.pk)],
+                'index': '0',
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        application.refresh_from_db()
+        self.assertEqual(
+            application.status,
+            InstructorApplication.Status.APPROVED,
+        )
+        self.assertEqual(application.reviewed_by, admin_user)
+        self.assertIsNotNone(application.reviewed_at)
+        response = self.client.get('/admin/resources_app/course/add/')
+        self.assertContains(response, 'prospectiveteacher')
+
+        force_login_verified(self.client, self.user)
+        response = self.client.get(
+            f'/courses/{self.course.pk}/assignments/'
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Create an assignment')
+
+        force_login_verified(self.client, admin_user)
+        response = self.client.post(
+            '/admin/resources_app/instructorapplication/',
+            {
+                'action': 'reject_applications',
+                '_selected_action': [str(application.pk)],
+                'index': '0',
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        application.refresh_from_db()
+        self.assertEqual(
+            application.status,
+            InstructorApplication.Status.REJECTED,
+        )
+        self.course.refresh_from_db()
+        self.assertIsNone(self.course.instructor_id)
+
+        force_login_verified(self.client, self.user)
+        response = self.client.get(
+            f'/courses/{self.course.pk}/assignments/'
+        )
+        self.assertEqual(response.status_code, 403)
+
+
 class CourseAssignmentTests(TestCase):
     def setUp(self):
         self.student = get_user_model().objects.create_user(
@@ -436,6 +829,13 @@ class CourseAssignmentTests(TestCase):
             username='assignmentinstructor',
             email='instructor@example.com',
             password='InstructorPass!882',
+        )
+        InstructorApplication.objects.create(
+            user=self.instructor,
+            qualifications='BSc Education',
+            experience='Five years teaching.',
+            motivation='I want to teach.',
+            status=InstructorApplication.Status.APPROVED,
         )
         self.course = Course.objects.create(
             code='ASG101',

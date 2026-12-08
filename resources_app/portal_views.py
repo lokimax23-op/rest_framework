@@ -28,7 +28,11 @@ from .email_auth import (
     send_account_activity_notification,
     send_signup_verification,
 )
-from .forms import NewsletterSubscriptionForm, StudentRegistrationForm
+from .forms import (
+    InstructorApplicationForm,
+    NewsletterSubscriptionForm,
+    StudentRegistrationForm,
+)
 from .models import (
     ASSIGNMENT_ATTACHMENT_MAX_FILES,
     ASSIGNMENT_ATTACHMENT_MAX_TOTAL_BYTES,
@@ -36,10 +40,12 @@ from .models import (
     AssignmentSubmissionAttachment,
     Course,
     CourseAssignment,
+    CourseEnrollmentPayment,
     DemonVideo,
     Enrollment,
     GameRepo,
     InfernalTrack,
+    InstructorApplication,
     LearningResource,
     NewsletterSubscription,
     PortalSubscription,
@@ -50,11 +56,14 @@ from .models import (
 from .payments import (
     activate_subscription,
     create_paystack_checkout,
+    create_paystack_course_checkout,
     create_stripe_checkout,
+    create_stripe_course_checkout,
     external_object_id,
     is_paystack_configured,
     is_stripe_configured,
     is_verified_paystack_transaction,
+    is_verified_paystack_charge,
     paystack_mode,
     paystack_subscription_code,
     set_subscription_status_by_provider_id,
@@ -71,7 +80,17 @@ def portal_home(request):
     context = {
         'courses': (
             Course.objects.select_related('instructor')
-            .annotate(learner_count=Count('enrollments'))
+            .annotate(
+                learner_count=Count(
+                    'enrollments',
+                    filter=Q(
+                        enrollments__status__in=(
+                            Enrollment.Status.ACTIVE,
+                            Enrollment.Status.COMPLETED,
+                        )
+                    ),
+                )
+            )
             .order_by('-learner_count', 'code')[:6]
         ),
         'pulses': (
@@ -94,10 +113,52 @@ def portal_home(request):
     return render(request, 'portal/home.html', context)
 
 
+@login_required
+def instructor_apply(request):
+    application = InstructorApplication.objects.filter(user=request.user).first()
+    form = None
+    if not application or application.status != InstructorApplication.Status.APPROVED:
+        form = InstructorApplicationForm(
+            request.POST or None,
+            instance=application,
+        )
+        if request.method == 'POST' and form.is_valid():
+            application = form.save(commit=False)
+            application.user = request.user
+            application.status = InstructorApplication.Status.PENDING
+            application.reviewed_by = None
+            application.reviewed_at = None
+            application.review_notes = ''
+            application.save()
+            messages.success(
+                request,
+                'Your instructor application was submitted for admin review.',
+            )
+            return redirect('instructor_apply')
+
+    return render(
+        request,
+        'portal/instructor_application.html',
+        {
+            'application': application,
+            'form': form,
+            'page_title': 'Apply to teach',
+        },
+    )
+
+
 def course_catalog(request):
     search_query = request.GET.get('q', '').strip()
     courses = Course.objects.select_related('instructor').annotate(
-        learner_count=Count('enrollments')
+        learner_count=Count(
+            'enrollments',
+            filter=Q(
+                enrollments__status__in=(
+                    Enrollment.Status.ACTIVE,
+                    Enrollment.Status.COMPLETED,
+                )
+            ),
+        )
     )
     if search_query:
         courses = courses.filter(
@@ -108,8 +169,28 @@ def course_catalog(request):
             | Q(instructor__last_name__icontains=search_query)
         )
 
+    profile = (
+        StudentProfile.objects.filter(user=request.user).first()
+        if request.user.is_authenticated
+        else None
+    )
+    enrolled_course_ids = set(
+        Enrollment.objects.filter(student=profile).values_list(
+            'course_id',
+            flat=True,
+        ).filter(status__in=(Enrollment.Status.ACTIVE, Enrollment.Status.COMPLETED))
+    ) if profile else set()
+    verified_instructor = (
+        InstructorApplication.objects.filter(
+            user=request.user,
+            status=InstructorApplication.Status.APPROVED,
+        ).exists()
+        if request.user.is_authenticated
+        else False
+    )
+
     if request.GET.get('format') == 'json':
-        return JsonResponse(
+        response = JsonResponse(
             {
                 'courses': [
                     {
@@ -118,7 +199,19 @@ def course_catalog(request):
                         'title': course.title,
                         'description': course.description,
                         'duration_weeks': course.duration_weeks,
+                        'enrollment_price_ngn': course.enrollment_price_ngn,
                         'learner_count': getattr(course, 'learner_count'),
+                        'is_enrolled': course.pk in enrolled_course_ids,
+                        'can_manage': bool(
+                            request.user.is_authenticated
+                            and (
+                                request.user.is_staff
+                                or (
+                                    verified_instructor
+                                    and course.instructor_id == request.user.pk
+                                )
+                            )
+                        ),
                         'instructor': (
                             course.instructor.get_full_name()
                             or course.instructor.get_username()
@@ -126,18 +219,33 @@ def course_catalog(request):
                             else 'To be announced'
                         ),
                         'enrollment_url': f'/courses/{course.pk}/enroll/',
+                        'assignments_url': f'/courses/{course.pk}/assignments/',
+                        'paystack_mode': paystack_mode(),
+                        'stripe_mode': (
+                            stripe_mode() if is_stripe_configured() else ''
+                        ),
                     }
                     for course in courses
                 ]
             }
         )
+        response['Cache-Control'] = 'private, no-store'
+        return response
 
     context = {
         'courses': courses,
         'search_query': search_query,
         'page_title': 'LokiSpace Guild Quests',
+        'enrolled_course_ids': enrolled_course_ids,
+        'verified_instructor': verified_instructor,
+        'course_paystack_mode': paystack_mode(),
+        'course_stripe_mode': (
+            stripe_mode() if is_stripe_configured() else ''
+        ),
     }
-    return render(request, 'portal/course_catalog.html', context)
+    response = render(request, 'portal/course_catalog.html', context)
+    response['Cache-Control'] = 'private, no-store'
+    return response
 
 
 @login_required
@@ -153,7 +261,10 @@ def student_dashboard(request):
         return redirect('home')
 
     enrollments = (
-        Enrollment.objects.filter(student=profile)
+        Enrollment.objects.filter(
+            student=profile,
+            status__in=(Enrollment.Status.ACTIVE, Enrollment.Status.COMPLETED),
+        )
         .select_related('course', 'course__instructor')
     )
     user_pulses = PulsePost.objects.filter(author=request.user, parent__isnull=True)[:5]
@@ -186,20 +297,202 @@ def enroll_course(request, course_id):
         )
         return redirect('course_catalog')
 
-    _, created = Enrollment.objects.get_or_create(
+    if Enrollment.objects.filter(
         student=profile,
         course=course,
-        defaults={'status': Enrollment.Status.ACTIVE},
+        status__in=(Enrollment.Status.ACTIVE, Enrollment.Status.COMPLETED),
+    ).exists():
+        messages.info(request, f'You are already enrolled in {course.title}.')
+        return redirect('student_dashboard')
+
+    provider = request.POST.get('provider', '')
+    if provider not in {
+        CourseEnrollmentPayment.Provider.PAYSTACK,
+        CourseEnrollmentPayment.Provider.STRIPE,
+    }:
+        messages.error(request, 'Choose Paystack or Stripe to continue.')
+        return redirect('course_catalog')
+    if provider == CourseEnrollmentPayment.Provider.PAYSTACK and not paystack_mode():
+        messages.error(
+            request,
+            'Paystack course checkout is unavailable until PAYSTACK_SECRET_KEY is configured.',
+        )
+        return redirect('course_catalog')
+    if provider == CourseEnrollmentPayment.Provider.STRIPE and not is_stripe_configured():
+        messages.error(
+            request,
+            'Stripe course checkout requires STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.',
+        )
+        return redirect('course_catalog')
+    if not (request.user.email or '').strip():
+        messages.error(
+            request,
+            'Add an email address to your account before starting checkout.',
+        )
+        return redirect('course_catalog')
+
+    checkout, created = CourseEnrollmentPayment.objects.get_or_create(
+        student=profile,
+        course=course,
+        status=CourseEnrollmentPayment.Status.PENDING,
+        defaults={
+            'provider': provider,
+            'reference': secrets.token_urlsafe(24),
+            'amount_ngn': course.enrollment_price_ngn,
+        },
     )
-    if created:
-        messages.success(request, f'Successfully enrolled in {course.title}!')
-    else:
-        messages.info(request, f'You are already registered for {course.title}.')
-    return redirect('student_dashboard')
+    if not created:
+        if checkout.provider != provider:
+            messages.info(
+                request,
+                'A course checkout is already pending with '
+                f'{checkout.get_provider_display()}. Continue that checkout first.',
+            )
+            if checkout.checkout_url:
+                return redirect(checkout.checkout_url)
+            return redirect('course_catalog')
+        if checkout.checkout_url:
+            return redirect(checkout.checkout_url)
+
+    try:
+        if provider == CourseEnrollmentPayment.Provider.PAYSTACK:
+            checkout_url = create_paystack_course_checkout(request, checkout)
+        else:
+            checkout_url = create_stripe_course_checkout(request, checkout)
+    except (ValueError, RuntimeError, stripe.StripeError) as exc:
+        checkout.status = CourseEnrollmentPayment.Status.FAILED
+        checkout.save(update_fields=['status'])
+        messages.error(request, str(exc))
+        return redirect('course_catalog')
+
+    return redirect(checkout_url)
 
 
 def _can_manage_course_assignments(user, course):
-    return user.is_staff or course.instructor_id == user.pk
+    return user.is_staff or (
+        course.instructor_id == user.pk
+        and InstructorApplication.objects.filter(
+            user=user,
+            status=InstructorApplication.Status.APPROVED,
+        ).exists()
+    )
+
+
+@transaction.atomic
+def _complete_course_payment(checkout):
+    payment = CourseEnrollmentPayment.objects.select_for_update().get(
+        pk=checkout.pk
+    )
+    if payment.status != CourseEnrollmentPayment.Status.SUCCEEDED:
+        payment.status = CourseEnrollmentPayment.Status.SUCCEEDED
+        payment.save(update_fields=['status'])
+
+    enrollment, created = Enrollment.objects.get_or_create(
+        student=payment.student,
+        course=payment.course,
+        defaults={'status': Enrollment.Status.ACTIVE},
+    )
+    if not created and enrollment.status == Enrollment.Status.PENDING:
+        enrollment.status = Enrollment.Status.ACTIVE
+        enrollment.save(update_fields=['status'])
+
+
+@login_required
+def course_paystack_return(request):
+    reference = (
+        request.GET.get('reference') or request.GET.get('trxref') or ''
+    ).strip()
+    checkout = (
+        CourseEnrollmentPayment.objects.filter(
+            reference=reference,
+            student__user=request.user,
+            provider=CourseEnrollmentPayment.Provider.PAYSTACK,
+        )
+        .select_related('student__user', 'course')
+        .first()
+        if reference
+        else None
+    )
+    if checkout is None:
+        messages.error(request, 'We could not find that course payment.')
+        return redirect('course_catalog')
+
+    try:
+        payment = verify_paystack_transaction(reference)
+    except (ValueError, RuntimeError) as exc:
+        messages.error(request, str(exc))
+        return redirect('course_catalog')
+
+    if not is_verified_paystack_charge(
+        payment,
+        checkout.reference,
+        request.user.email,
+        checkout.amount_ngn * 100,
+    ):
+        checkout.status = CourseEnrollmentPayment.Status.FAILED
+        checkout.save(update_fields=['status'])
+        messages.error(request, 'Course payment could not be confirmed.')
+        return redirect('course_catalog')
+
+    _complete_course_payment(checkout)
+    messages.success(
+        request,
+        f'Payment confirmed. You are enrolled in {checkout.course.title}.',
+    )
+    return redirect('course_assignments', course_id=checkout.course_id)
+
+
+@login_required
+def course_stripe_return(request):
+    session_id = request.GET.get('session_id', '').strip()
+    if not is_stripe_configured() or not session_id:
+        messages.error(request, 'The Stripe course payment could not be verified.')
+        return redirect('course_catalog')
+
+    stripe.api_key = settings.STRIPE_SECRET_KEY
+    try:
+        session = stripe.checkout.Session.retrieve(session_id)
+    except stripe.StripeError:
+        messages.error(request, 'Stripe could not verify this course payment.')
+        return redirect('course_catalog')
+
+    metadata = session.metadata or {}
+    payment_id = str(metadata.get('course_payment_id', '')).strip()
+    checkout = (
+        CourseEnrollmentPayment.objects.filter(
+            pk=int(payment_id),
+            provider_checkout_id=session.id,
+            student__user=request.user,
+            provider=CourseEnrollmentPayment.Provider.STRIPE,
+        )
+        .select_related('student__user', 'course')
+        .first()
+        if payment_id.isdigit()
+        else None
+    )
+    if checkout is None:
+        messages.error(
+            request,
+            'This Stripe course payment does not belong to your account.',
+        )
+        return redirect('course_catalog')
+
+    if (
+        session.status != 'complete'
+        or session.payment_status != 'paid'
+        or session.amount_total != checkout.amount_ngn * 100
+        or str(session.currency or '').lower() != 'ngn'
+        or str(session.client_reference_id or '') != str(request.user.pk)
+    ):
+        messages.info(request, 'Stripe is still confirming your course payment.')
+        return redirect('course_catalog')
+
+    _complete_course_payment(checkout)
+    messages.success(
+        request,
+        f'Payment confirmed. You are enrolled in {checkout.course.title}.',
+    )
+    return redirect('course_assignments', course_id=checkout.course_id)
 
 
 @login_required
@@ -209,7 +502,11 @@ def course_assignments(request, course_id):
     profile = StudentProfile.objects.filter(user=request.user).first()
     is_enrolled = bool(
         profile
-        and Enrollment.objects.filter(student=profile, course=course).exists()
+        and Enrollment.objects.filter(
+            student=profile,
+            course=course,
+            status__in=(Enrollment.Status.ACTIVE, Enrollment.Status.COMPLETED),
+        ).exists()
     )
     if not can_manage and not is_enrolled:
         raise PermissionDenied
@@ -297,6 +594,7 @@ def submit_assignment_answer(request, course_id, assignment_id):
     if profile is None or not Enrollment.objects.filter(
         student=profile,
         course=course,
+        status=Enrollment.Status.ACTIVE,
     ).exists():
         raise PermissionDenied
     if _can_manage_course_assignments(request.user, course):
@@ -394,7 +692,11 @@ def download_assignment_attachment(
     profile = StudentProfile.objects.filter(user=request.user).first()
     is_enrolled = bool(
         profile
-        and Enrollment.objects.filter(student=profile, course=course).exists()
+        and Enrollment.objects.filter(
+            student=profile,
+            course=course,
+            status__in=(Enrollment.Status.ACTIVE, Enrollment.Status.COMPLETED),
+        ).exists()
     )
     if not can_manage and (
         not is_enrolled or submission.student_id != profile.pk
@@ -730,24 +1032,40 @@ def paystack_webhook(request):
     if event_name == 'charge.success':
         if not isinstance(data, dict):
             return JsonResponse({'detail': 'Invalid Paystack event data.'}, status=400)
-        checkout = SubscriptionCheckout.objects.filter(
-            reference=data.get('reference'),
-            provider=SubscriptionCheckout.Provider.PAYSTACK,
-        ).select_related('user').first()
-        customer = data.get('customer', {})
-        if not isinstance(customer, dict):
-            customer = {}
-        if checkout and is_verified_paystack_transaction(
-            data, checkout.reference, checkout.user.email
-        ):
-            activate_subscription(
-                checkout.user,
-                PortalSubscription.Provider.PAYSTACK,
-                subscription_id=paystack_subscription_code(data),
-                customer_id=customer.get('customer_code', ''),
+        course_payment = (
+            CourseEnrollmentPayment.objects.filter(
+                reference=data.get('reference'),
+                provider=CourseEnrollmentPayment.Provider.PAYSTACK,
             )
-            checkout.status = SubscriptionCheckout.Status.SUCCEEDED
-            checkout.save(update_fields=['status'])
+            .select_related('student__user', 'course')
+            .first()
+        )
+        if course_payment and is_verified_paystack_charge(
+            data,
+            course_payment.reference,
+            course_payment.student.user.email,
+            course_payment.amount_ngn * 100,
+        ):
+            _complete_course_payment(course_payment)
+        else:
+            checkout = SubscriptionCheckout.objects.filter(
+                reference=data.get('reference'),
+                provider=SubscriptionCheckout.Provider.PAYSTACK,
+            ).select_related('user').first()
+            customer = data.get('customer', {})
+            if not isinstance(customer, dict):
+                customer = {}
+            if checkout and is_verified_paystack_transaction(
+                data, checkout.reference, checkout.user.email
+            ):
+                activate_subscription(
+                    checkout.user,
+                    PortalSubscription.Provider.PAYSTACK,
+                    subscription_id=paystack_subscription_code(data),
+                    customer_id=customer.get('customer_code', ''),
+                )
+                checkout.status = SubscriptionCheckout.Status.SUCCEEDED
+                checkout.save(update_fields=['status'])
     elif event_name == 'subscription.create':
         if not isinstance(data, dict):
             return JsonResponse({'detail': 'Invalid Paystack event data.'}, status=400)
@@ -798,29 +1116,51 @@ def stripe_webhook(request):
     if event.type == 'checkout.session.completed':
         session = event.data.object
         metadata = session.get('metadata') or {}
-        checkout_id = str(metadata.get('checkout_id', '')).strip()
-        checkout = (
-            SubscriptionCheckout.objects.filter(
-                pk=int(checkout_id),
+        payment_id = str(metadata.get('course_payment_id', '')).strip()
+        course_payment = (
+            CourseEnrollmentPayment.objects.filter(
+                pk=int(payment_id),
                 provider_checkout_id=session.get('id'),
-                provider=SubscriptionCheckout.Provider.STRIPE,
-            ).select_related('user').first()
-            if checkout_id.isdigit()
+                provider=CourseEnrollmentPayment.Provider.STRIPE,
+            )
+            .select_related('student__user', 'course')
+            .first()
+            if payment_id.isdigit()
             else None
         )
-        if checkout and (
-            session.get('payment_status') in {'paid', 'no_payment_required'}
-            and session.get('amount_total') == settings.PORTAL_SUBSCRIPTION_AMOUNT_KOBO
+        if course_payment and (
+            session.get('mode') == 'payment'
+            and session.get('payment_status') == 'paid'
+            and session.get('amount_total') == course_payment.amount_ngn * 100
             and str(session.get('currency') or '').lower() == 'ngn'
+            and str(session.get('client_reference_id') or '')
+            == str(course_payment.student.user_id)
         ):
-            activate_subscription(
-                checkout.user,
-                PortalSubscription.Provider.STRIPE,
-                subscription_id=external_object_id(session.get('subscription')),
-                customer_id=external_object_id(session.get('customer')),
+            _complete_course_payment(course_payment)
+        else:
+            checkout_id = str(metadata.get('checkout_id', '')).strip()
+            checkout = (
+                SubscriptionCheckout.objects.filter(
+                    pk=int(checkout_id),
+                    provider_checkout_id=session.get('id'),
+                    provider=SubscriptionCheckout.Provider.STRIPE,
+                ).select_related('user').first()
+                if checkout_id.isdigit()
+                else None
             )
-            checkout.status = SubscriptionCheckout.Status.SUCCEEDED
-            checkout.save(update_fields=['status'])
+            if checkout and (
+                session.get('payment_status') in {'paid', 'no_payment_required'}
+                and session.get('amount_total') == settings.PORTAL_SUBSCRIPTION_AMOUNT_KOBO
+                and str(session.get('currency') or '').lower() == 'ngn'
+            ):
+                activate_subscription(
+                    checkout.user,
+                    PortalSubscription.Provider.STRIPE,
+                    subscription_id=external_object_id(session.get('subscription')),
+                    customer_id=external_object_id(session.get('customer')),
+                )
+                checkout.status = SubscriptionCheckout.Status.SUCCEEDED
+                checkout.save(update_fields=['status'])
     elif event.type == 'invoice.payment_failed':
         set_subscription_status_by_provider_id(
             PortalSubscription.Provider.STRIPE,

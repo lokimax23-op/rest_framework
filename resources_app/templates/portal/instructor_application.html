@@ -1,0 +1,50 @@
+{% extends 'portal/base.html' %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+<section class="page-banner">
+    <div class="container">
+        <p class="eyebrow">LokiSpace Learning Hub</p>
+        <h1 class="glitch-title" data-text="Teach with us">Teach with us</h1>
+        <p class="subtitle">Apply to teach on the learning platform. An admin must verify your qualifications before you can be assigned courses.</p>
+    </div>
+</section>
+<section class="section">
+    <div class="container">
+        <div class="assignment-panel">
+            {% if application and application.status == 'approved' %}
+            <p class="eyebrow">Application status</p>
+            <h2>Verified instructor</h2>
+            <p>Your application was approved. An admin can now assign you to courses.</p>
+            {% elif application and application.status == 'pending' %}
+            <p class="eyebrow">Application status</p>
+            <h2>Awaiting admin review</h2>
+            <p>Your application was submitted {{ application.created_at|date:'M j, Y' }}. You can update it while it is under review.</p>
+            {% elif application and application.status == 'rejected' %}
+            <p class="eyebrow">Application status</p>
+            <h2>Changes requested</h2>
+            <p>Your application was not approved. Review the admin note and update your details to apply again.</p>
+            {% if application.review_notes %}
+            <div class="assignment-answer">{{ application.review_notes|linebreaks }}</div>
+            {% endif %}
+            {% endif %}
+
+            {% if form %}
+            <h2>{% if application %}Update your application{% else %}Instructor application{% endif %}</h2>
+            <form class="portal-form" method="post">
+                {% csrf_token %}
+                {% for field in form %}
+                <div class="form-field">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                    {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+                </div>
+                {% endfor %}
+                {% for error in form.non_field_errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                <button class="primary-btn form-submit" type="submit">Submit for verification</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -83,6 +83,17 @@ urlpatterns = [
         name='beat_download',
     ),
     path('courses/', portal_views.course_catalog, name='course_catalog'),
+    path('teach/apply/', portal_views.instructor_apply, name='instructor_apply'),
+    path(
+        'courses/paystack/return/',
+        portal_views.course_paystack_return,
+        name='course_paystack_return',
+    ),
+    path(
+        'courses/stripe/return/',
+        portal_views.course_stripe_return,
+        name='course_stripe_return',
+    ),
     path(
         'courses/<int:course_id>/enroll/',
         portal_views.enroll_course,

@@ -1,8 +1,9 @@
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from django.conf import settings
-from django.core.validators import FileExtensionValidator
+from django.core.validators import FileExtensionValidator, MinValueValidator
 from django.db import models
+from django.db.models import Q
 from django.urls import reverse
 
 
@@ -60,6 +61,10 @@ class Course(models.Model):
         related_name='courses_taught',
     )
     duration_weeks = models.PositiveIntegerField(default=8)
+    enrollment_price_ngn = models.PositiveIntegerField(
+        default=5000,
+        validators=[MinValueValidator(1)],
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -67,6 +72,45 @@ class Course(models.Model):
 
     def __str__(self):
         return f'{self.code} - {self.title}'
+
+
+class InstructorApplication(models.Model):
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Pending'
+        APPROVED = 'approved', 'Approved'
+        REJECTED = 'rejected', 'Rejected'
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='instructor_application',
+    )
+    qualifications = models.TextField()
+    experience = models.TextField()
+    motivation = models.TextField()
+    credential_url = models.URLField(blank=True)
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    review_notes = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='reviewed_instructor_applications',
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['status', '-created_at']
+
+    def __str__(self):
+        return f'{self.user.get_username()} - {self.get_status_display()}'
 
 
 class Enrollment(models.Model):
@@ -259,6 +303,52 @@ class SubscriptionCheckout(models.Model):
 
     def __str__(self):
         return f'{self.provider}: {self.reference}'
+
+
+class CourseEnrollmentPayment(models.Model):
+    class Provider(models.TextChoices):
+        PAYSTACK = 'paystack', 'Paystack'
+        STRIPE = 'stripe', 'Stripe'
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Pending'
+        SUCCEEDED = 'succeeded', 'Succeeded'
+        FAILED = 'failed', 'Failed'
+
+    student = models.ForeignKey(
+        StudentProfile,
+        on_delete=models.CASCADE,
+        related_name='course_payments',
+    )
+    course = models.ForeignKey(
+        Course,
+        on_delete=models.CASCADE,
+        related_name='enrollment_payments',
+    )
+    provider = models.CharField(max_length=10, choices=Provider.choices)
+    reference = models.CharField(max_length=255, unique=True)
+    provider_checkout_id = models.CharField(max_length=255, blank=True)
+    checkout_url = models.URLField(blank=True)
+    amount_ngn = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['student', 'course'],
+                condition=Q(status='pending'),
+                name='unique_pending_course_payment',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.course.code}: {self.student.user.get_username()} ({self.status})'
 
 
 class PortalSubscription(models.Model):

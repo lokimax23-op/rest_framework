@@ -45,6 +45,7 @@
                 <a class="nav-link {% if request.resolver_match.url_name == 'forge_hub' or request.resolver_match.url_name == 'forge_repo_detail' %}is-active{% endif %}" href="{% url 'forge_hub' %}">HellForge <span class="nav-pill-tag">DEV</span></a>
                 <a class="nav-link {% if request.resolver_match.url_name == 'beats_hub' %}is-active{% endif %}" href="{% url 'beats_hub' %}">BloodBeat <span class="nav-pill-tag">OST</span></a>
                 <a class="nav-link {% if request.resolver_match.url_name == 'course_catalog' %}is-active{% endif %}" href="{% url 'course_catalog' %}">Guild Quests</a>
+                <a class="nav-link {% if request.resolver_match.url_name == 'instructor_apply' %}is-active{% endif %}" href="{% url 'instructor_apply' %}">Teach with us</a>
                 <a class="nav-link {% if request.resolver_match.url_name == 'subscription_manage' %}is-active{% endif %}" href="{% url 'subscription_manage' %}">Covenant Pro</a>
             </nav>
 

@@ -120,6 +120,20 @@ def paystack_subscription_code(data):
 
 
 def is_verified_paystack_transaction(data, expected_reference, expected_email):
+    return is_verified_paystack_charge(
+        data,
+        expected_reference,
+        expected_email,
+        settings.PORTAL_SUBSCRIPTION_AMOUNT_KOBO,
+    )
+
+
+def is_verified_paystack_charge(
+    data,
+    expected_reference,
+    expected_email,
+    expected_amount_kobo,
+):
     if not isinstance(data, dict):
         return False
     customer_data = data.get('customer')
@@ -129,7 +143,7 @@ def is_verified_paystack_transaction(data, expected_reference, expected_email):
         expected_email
         and data.get('reference') == expected_reference
         and data.get('status') == 'success'
-        and data.get('amount') == settings.PORTAL_SUBSCRIPTION_AMOUNT_KOBO
+        and data.get('amount') == expected_amount_kobo
         and str(data.get('currency', '')).upper() == 'NGN'
         and str(customer_data.get('email', '')).lower() == expected_email.lower()
     )
@@ -177,6 +191,42 @@ def create_paystack_checkout(request, checkout) -> str:
             },
         }
     ).encode()
+    return _initialize_paystack_checkout(checkout, payload)
+
+
+def create_paystack_course_checkout(request, checkout) -> str:
+    if not paystack_mode():
+        raise ValueError(
+            'Paystack course payments require a valid PAYSTACK_SECRET_KEY.'
+        )
+
+    user = checkout.student.user
+    email = (user.email or '').strip()
+    if not email:
+        raise ValueError(
+            'Add an email address to your account before starting checkout.'
+        )
+
+    payload = json.dumps(
+        {
+            'email': email,
+            'amount': checkout.amount_ngn * 100,
+            'currency': 'NGN',
+            'reference': checkout.reference,
+            'callback_url': request.build_absolute_uri(
+                reverse('course_paystack_return')
+            ),
+            'metadata': {
+                'course_payment_id': checkout.pk,
+                'user_id': user.pk,
+                'course_id': checkout.course_id,
+            },
+        }
+    ).encode()
+    return _initialize_paystack_checkout(checkout, payload)
+
+
+def _initialize_paystack_checkout(checkout, payload):
     api_request = Request(
         'https://api.paystack.co/transaction/initialize',
         data=payload,
@@ -211,7 +261,11 @@ def create_paystack_checkout(request, checkout) -> str:
         raise RuntimeError('Paystack did not return a checkout link.')
 
     checkout.provider_checkout_id = data.get('access_code', '')
-    checkout.save(update_fields=['provider_checkout_id'])
+    update_fields = ['provider_checkout_id']
+    if hasattr(checkout, 'checkout_url'):
+        checkout.checkout_url = authorization_url
+        update_fields.append('checkout_url')
+    checkout.save(update_fields=update_fields)
     return authorization_url
 
 
@@ -293,6 +347,53 @@ def create_stripe_checkout(request, checkout) -> str:
     checkout.save(update_fields=['provider_checkout_id'])
     if not session.url:
         raise RuntimeError('Stripe did not return a checkout link.')
+    return session.url
+
+
+def create_stripe_course_checkout(request, checkout) -> str:
+    if not is_stripe_configured():
+        raise ValueError(
+            'Stripe course payments require a valid STRIPE_SECRET_KEY and '
+            'STRIPE_WEBHOOK_SECRET.'
+        )
+
+    user = checkout.student.user
+    stripe.api_key = settings.STRIPE_SECRET_KEY
+    session_kwargs = {
+        'mode': 'payment',
+        'line_items': [
+            {
+                'price_data': {
+                    'currency': 'ngn',
+                    'product_data': {
+                        'name': f'{checkout.course.code}: {checkout.course.title}'
+                    },
+                    'unit_amount': checkout.amount_ngn * 100,
+                },
+                'quantity': 1,
+            }
+        ],
+        'client_reference_id': str(user.pk),
+        'metadata': {
+            'course_payment_id': str(checkout.pk),
+            'user_id': str(user.pk),
+            'course_id': str(checkout.course_id),
+        },
+        'success_url': request.build_absolute_uri(
+            reverse('course_stripe_return')
+        ) + '?session_id={CHECKOUT_SESSION_ID}',
+        'cancel_url': request.build_absolute_uri(reverse('course_catalog')),
+    }
+    email = (user.email or '').strip()
+    if email:
+        session_kwargs['customer_email'] = email
+
+    session = stripe.checkout.Session.create(**session_kwargs)
+    if not session.url:
+        raise RuntimeError('Stripe did not return a checkout link.')
+    checkout.provider_checkout_id = session.id
+    checkout.checkout_url = session.url
+    checkout.save(update_fields=['provider_checkout_id', 'checkout_url'])
     return session.url
 
 

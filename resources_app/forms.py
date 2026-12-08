@@ -5,7 +5,7 @@ from django.db import transaction
 
 from allauth.socialaccount.forms import SignupForm as SocialSignupForm
 
-from .models import StudentProfile
+from .models import InstructorApplication, StudentProfile
 
 User = get_user_model()
 
@@ -66,6 +66,25 @@ class StudentRegistrationForm(UserCreationForm):
 
 class NewsletterSubscriptionForm(forms.Form):
     email = forms.EmailField()
+
+
+class InstructorApplicationForm(forms.ModelForm):
+    class Meta:
+        model = InstructorApplication
+        fields = (
+            'qualifications',
+            'experience',
+            'motivation',
+            'credential_url',
+        )
+        widgets = {
+            'qualifications': forms.Textarea(attrs={'rows': 3}),
+            'experience': forms.Textarea(attrs={'rows': 4}),
+            'motivation': forms.Textarea(attrs={'rows': 4}),
+            'credential_url': forms.URLInput(
+                attrs={'placeholder': 'https://...'}
+            ),
+        }
 
 
 class HiiTSocialSignupForm(SocialSignupForm):
