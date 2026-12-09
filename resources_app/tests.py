@@ -1858,6 +1858,55 @@ class LokiSpaceNexusTests(TestCase):
         self.assertEqual(watch_res.status_code, 200)
         self.assertEqual(watch_res.json()['views_count'], initial_views + 1)
 
+    def test_demontube_upload_persists_video_file_outside_database(self):
+        force_login_verified(self.client, self.user)
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                response = self.client.post(
+                    '/streams/',
+                    {
+                        'title': 'Uploaded MP4',
+                        'category': 'Devlog',
+                        'duration_label': '00:12',
+                        'description': 'A short uploaded capture.',
+                        'video_file': SimpleUploadedFile(
+                            'capture.mp4',
+                            b'video sample bytes',
+                            content_type='video/mp4',
+                        ),
+                    },
+                )
+                self.assertRedirects(response, '/streams/')
+
+                video = DemonVideo.objects.get(title='Uploaded MP4')
+                self.assertEqual(video.video_file.name, 'videos/capture.mp4')
+                self.assertEqual(video.playback_url, video.video_file.url)
+                self.assertEqual(video.download_url, video.video_file.url)
+                with video.video_file.open('rb') as stored_video:
+                    self.assertEqual(stored_video.read(), b'video sample bytes')
+
+                watch_response = self.client.post(
+                    f'/streams/{video.pk}/watch/'
+                )
+                self.assertEqual(watch_response.status_code, 200)
+                self.assertEqual(
+                    watch_response.json()['video_url'],
+                    video.video_file.url,
+                )
+
+    @override_settings(VERCEL=True)
+    def test_demontube_upload_uses_direct_blob_storage_on_vercel(self):
+        force_login_verified(self.client, self.user)
+        response = self.client.get('/streams/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-direct-blob-upload="true"')
+        self.assertContains(response, 'data-upload-endpoint="/api/beat-upload"')
+        self.assertContains(response, 'data-upload-max-bytes="524288000"')
+        self.assertRegex(
+            response.content.decode(),
+            r'portal/bloodbeat-upload(?:\.[a-f0-9]+)?\.js',
+        )
+
     def test_hellforge_create_detail_and_star_toggle(self):
         force_login_verified(self.client, self.user)
 

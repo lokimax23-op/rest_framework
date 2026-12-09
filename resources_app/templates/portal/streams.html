@@ -1,4 +1,5 @@
 {% extends 'portal/base.html' %}
+{% load static %}
 {% block title %}{{ page_title }}{% endblock %}
 {% block content %}
 <section class="page-banner">
@@ -33,7 +34,7 @@
                     data-watch-url="{% url 'stream_watch' video.pk %}"
                     data-title="{{ video.title }}"
                     data-description="{{ video.description }}"
-                    data-video-url="{{ video.video_url }}"
+                    data-video-url="{{ video.playback_url }}"
                     data-accent="{{ video.accent_color }}"
                     data-creator="{{ video.creator.get_full_name|default:video.creator.username }}"
                     data-category="{{ video.category }}"
@@ -59,7 +60,16 @@
         </div>
 
         {% if user.is_authenticated %}
-        <form method="post" class="demon-panel portal-form" style="max-width: 680px;">
+        <form
+            id="demonTubeUploadForm"
+            method="post"
+            enctype="multipart/form-data"
+            class="demon-panel portal-form"
+            style="max-width: 680px;"
+            data-direct-blob-upload="{{ direct_blob_upload|yesno:'true,false' }}"
+            data-upload-endpoint="/api/beat-upload"
+            data-upload-max-bytes="{{ video_upload_max_file_bytes }}"
+        >
             {% csrf_token %}
             <p class="eyebrow">Upload Broadcast</p>
             <h2 style="font-family: var(--font-display); margin: 0;">Publish a DemonTube Stream</h2>
@@ -70,9 +80,13 @@
                 {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
             </div>
             {% endfor %}
+            <p id="demonTubeUploadStatus" class="help-text" role="status" aria-live="polite" hidden></p>
             <button class="primary-btn" type="submit">Publish Stream</button>
         </form>
         {% endif %}
     </div>
 </section>
+{% if direct_blob_upload %}
+<script src="{% static 'portal/bloodbeat-upload.js' %}" defer></script>
+{% endif %}
 {% endblock %}

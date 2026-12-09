@@ -11,6 +11,7 @@ ASSIGNMENT_ATTACHMENT_MAX_FILE_BYTES = 4 * 1024 * 1024
 ASSIGNMENT_ATTACHMENT_MAX_FILES = 5
 ASSIGNMENT_ATTACHMENT_MAX_TOTAL_BYTES = 4 * 1024 * 1024
 AUDIO_UPLOAD_MAX_FILE_BYTES = 50 * 1024 * 1024
+VIDEO_UPLOAD_MAX_FILE_BYTES = 500 * 1024 * 1024
 
 
 class StudentProfile(models.Model):
@@ -432,23 +433,42 @@ class DemonVideo(models.Model):
     category = models.CharField(max_length=40, default='Devlog')
     duration_label = models.CharField(max_length=16, default='08:42')
     views_count = models.PositiveIntegerField(default=0)
+    video_file = models.FileField(
+        upload_to='videos/',
+        blank=True,
+        validators=[FileExtensionValidator(['mp4', 'webm', 'ogv'])],
+    )
     video_url = models.URLField(blank=True)
     accent_color = models.CharField(max_length=16, default='#ff1e42')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['-created_at']
+        indexes = [
+            models.Index(
+                fields=['category', '-created_at'],
+                name='video_category_recent_idx',
+            ),
+        ]
 
     def __str__(self):
         return self.title
 
     @property
     def download_url(self):
+        if self.video_file:
+            return self.video_file.url
         if self.video_url and urlsplit(self.video_url).path.lower().endswith(
             ('.mp4', '.webm', '.ogv')
         ):
             return self.video_url
         return ''
+
+    @property
+    def playback_url(self):
+        if self.video_file:
+            return self.video_file.url
+        return self.video_url
 
 
 class GameRepo(models.Model):
@@ -504,6 +524,12 @@ class InfernalTrack(models.Model):
 
     class Meta:
         ordering = ['-plays_count', '-created_at']
+        indexes = [
+            models.Index(
+                fields=['genre', '-plays_count', '-created_at'],
+                name='track_genre_popular_idx',
+            ),
+        ]
 
     def __str__(self):
         return f'{self.title} — {self.artist.get_username()}'

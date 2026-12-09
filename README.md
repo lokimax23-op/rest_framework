@@ -41,8 +41,9 @@ secrets in chat.
 The included Blueprint uses Render's free web-service and database plans for
 evaluation. Free databases are temporary and can expire; choose a paid,
 persistent PostgreSQL plan for real users. SQLite and the checked-in local
-database are not used on Render. Uploaded profile images and BloodBeat audio
-are stored on the service filesystem by default and may not persist across
+database are not used on Render. Uploaded profile images, BloodBeat audio, and
+DemonTube video files are stored on the service filesystem by default and may
+not persist across
 deploys; use persistent object storage or a paid persistent disk before relying
 on uploaded media.
 
@@ -83,22 +84,25 @@ ephemeral SQLite database is separate and is not migrated automatically.
 5. Add optional Google, Paystack, Stripe, and email settings from
    `.env.example` to Vercel's Production environment as needed. Set the Google
    OAuth callback and payment webhooks to your deployed domain.
-6. To enable BloodBeat audio uploads, create a **public** Blob store from the
+6. To enable durable BloodBeat audio and DemonTube video uploads, create a
+   **public** Blob store from the
    project's **Storage** tab and connect it to the project. Enable the
    `BLOB_READ_WRITE_TOKEN` environment variable when creating the connection,
-   and include the Production environment. BloodBeat sends audio directly
-   from the browser to Blob, avoiding Vercel Functions' request-size limit;
-   each audio file is capped at 50 MB. Public access is required because tracks
-   are played directly in visitors' browsers. Vercel manages this token when
+   and include the Production environment. BloodBeat audio and DemonTube videos
+   upload directly from the browser to Blob, avoiding Vercel Functions'
+   request-size limit.
+   Audio is capped at 50 MB and video at 500 MB. Public access is required because
+   media is played directly in visitors' browsers. Vercel manages this token when
    the store is connected; never commit it or share it in chat.
 
 Vercel runs Django as a serverless function. Use persistent PostgreSQL and
 external object storage for profile uploads: files written to the function's
 local filesystem are not durable. Static assets are handled separately by the
 Vercel CDN. Serverless database connections are not kept open between requests.
-New BloodBeat uploads use Vercel Blob URLs stored in PostgreSQL. Existing audio
-files saved to Django's local media directory are not automatically moved and
-may not persist across deployments.
+New audio and video uploads use Vercel Blob; PostgreSQL stores their URLs and
+catalog metadata, not the large media bytes. Existing files saved to Django's
+local media directory are not automatically moved and may not persist across
+deployments.
 
 ## Gmail SMTP
 

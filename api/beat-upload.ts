@@ -1,6 +1,8 @@
 import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
 
 const MAX_AUDIO_SIZE_BYTES = 50 * 1024 * 1024;
+const MAX_VIDEO_SIZE_BYTES = 500 * 1024 * 1024;
+const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/ogg'];
 const ALLOWED_AUDIO_TYPES = [
   'audio/mpeg',
   'audio/mp3',
@@ -52,14 +54,18 @@ export default async function handler(request: Request): Promise<Response> {
           throw new Error('Log in and verify your email before uploading.');
         }
 
-        if (!/^tracks\/[^/]+\.(mp3|ogg|wav)$/i.test(pathname)) {
-          throw new Error('Choose an MP3, OGG, or WAV audio file.');
+        const isAudio = /^tracks\/[^/]+\.(mp3|ogg|wav)$/i.test(pathname);
+        const isVideo = /^videos\/[^/]+\.(mp4|webm|ogv)$/i.test(pathname);
+        if (!isAudio && !isVideo) {
+          throw new Error('Choose a supported audio or video file.');
         }
 
         return {
-          allowedContentTypes: ALLOWED_AUDIO_TYPES,
+          allowedContentTypes: isAudio ? ALLOWED_AUDIO_TYPES : ALLOWED_VIDEO_TYPES,
           addRandomSuffix: true,
-          maximumSizeInBytes: MAX_AUDIO_SIZE_BYTES,
+          maximumSizeInBytes: isAudio
+            ? MAX_AUDIO_SIZE_BYTES
+            : MAX_VIDEO_SIZE_BYTES,
         };
       },
     });
