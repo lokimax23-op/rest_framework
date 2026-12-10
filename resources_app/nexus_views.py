@@ -9,7 +9,7 @@ from django.db.models import F, Q
 from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.text import slugify
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from .models import (
     AUDIO_UPLOAD_MAX_FILE_BYTES,
