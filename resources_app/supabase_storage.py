@@ -2,6 +2,7 @@ import json
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
+import logging
 from uuid import uuid4
 
 from django.conf import settings
@@ -10,6 +11,8 @@ from django.views.decorators.http import require_POST
 
 from .models import AUDIO_UPLOAD_MAX_FILE_BYTES, VIDEO_UPLOAD_MAX_FILE_BYTES
 
+
+logger = logging.getLogger(__name__)
 
 MEDIA_TYPES = {
     'audio': {'mp3': 'audio/mpeg', 'ogg': 'audio/ogg', 'wav': 'audio/wav'},
@@ -95,7 +98,17 @@ def media_upload_sign(request):
     try:
         with urlopen(storage_request, timeout=15) as response:
             signed_upload = json.loads(response.read().decode('utf-8'))
-    except (HTTPError, URLError, OSError, ValueError):
+    except HTTPError as error:
+        logger.warning('Supabase Storage signing returned HTTP %s.', error.code)
+        return JsonResponse(
+            {'error': 'Supabase could not prepare this upload.'},
+            status=502,
+        )
+    except (URLError, OSError, ValueError) as error:
+        logger.warning(
+            'Supabase Storage signing request failed (%s).',
+            type(error).__name__,
+        )
         return JsonResponse(
             {'error': 'Supabase could not prepare this upload.'},
             status=502,
