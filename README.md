@@ -12,6 +12,27 @@ Copy-Item .env.example .env
 Edit `.env` with provider credentials. Never commit `.env` or share provider
 secrets in chat.
 
+## Supabase Storage
+
+Create two **public** Supabase Storage buckets named `tracks` and `videos`.
+Set their file-size limits to 50 MB and 500 MB, respectively, and allow only
+the audio types MP3, OGG, and WAV in `tracks`, and MP4, WebM, and OGG video in
+`videos`. The Supabase project plan must permit the 500 MB video limit.
+
+Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_AUDIO_BUCKET`, and
+`SUPABASE_VIDEO_BUCKET` in the Django service environment. The service-role key
+must remain server-side; do not use it in browser code or commit it. After a
+logged-in user submits media, Django creates a short-lived signed upload URL
+through Supabase's Storage API. The browser sends file bytes directly to Storage;
+PostgreSQL stores the public media URL and catalog metadata, not the file bytes.
+
+This implementation uses a single signed `PUT` upload. Supabase recommends
+resumable uploads for files larger than 6 MB, so a network interruption during
+a large upload requires starting it again. See the
+[Supabase Storage upload guide](https://supabase.com/docs/guides/storage/uploads/standard-uploads).
+Download links for public objects include `?download=1`, following the
+[Supabase download guide](https://supabase.com/docs/guides/storage/serving/downloads).
+
 ## Deploy to Render
 
 1. Push this repository to GitHub, then choose **New + → Blueprint** in Render
@@ -22,8 +43,9 @@ secrets in chat.
    production `SECRET_KEY`, sets `DEBUG=False`, collects static assets, and
    applies migrations during build.
 3. In the Render web service's **Environment** settings, add any optional
-   Google, Paystack, Stripe, and email variables from `.env.example`. Save and
-   redeploy after changing environment variables.
+   Google, Paystack, Stripe, email, and Supabase variables from `.env.example`.
+   Configure Supabase as described above to enable direct audio and video
+   uploads. Save and redeploy after changing environment variables.
    Django automatically trusts Render's `RENDER_EXTERNAL_HOSTNAME` for host
    validation and CSRF, including when Render assigns a generated `onrender.com`
    hostname.
@@ -41,11 +63,10 @@ secrets in chat.
 The included Blueprint uses Render's free web-service and database plans for
 evaluation. Free databases are temporary and can expire; choose a paid,
 persistent PostgreSQL plan for real users. SQLite and the checked-in local
-database are not used on Render. Uploaded profile images, BloodBeat audio, and
-DemonTube video files are stored on the service filesystem by default and may
-not persist across
-deploys; use persistent object storage or a paid persistent disk before relying
-on uploaded media.
+database are not used on Render. Profile images are stored on the service
+filesystem by default and may not persist across deploys. If Supabase Storage
+is not configured, BloodBeat audio and DemonTube video uploads also use that
+filesystem; configure the Supabase buckets above for durable media storage.
 
 If deploying an existing manually-created Render service, configure its
 `DATABASE_URL` to point to a persistent PostgreSQL database, then run
@@ -81,28 +102,23 @@ ephemeral SQLite database is separate and is not migrated automatically.
 
    This runs migrations against the linked project's environment without
    copying its secrets into a file. Run it again after adding new migrations.
-5. Add optional Google, Paystack, Stripe, and email settings from
+5. Add optional Google, Paystack, Stripe, email, and Supabase settings from
    `.env.example` to Vercel's Production environment as needed. Set the Google
-   OAuth callback and payment webhooks to your deployed domain.
-6. To enable durable BloodBeat audio and DemonTube video uploads, create a
-   **public** Blob store from the
-   project's **Storage** tab and connect it to the project. Enable the
-   `BLOB_READ_WRITE_TOKEN` environment variable when creating the connection,
-   and include the Production environment. BloodBeat audio and DemonTube videos
-   upload directly from the browser to Blob, avoiding Vercel Functions'
-   request-size limit.
-   Audio is capped at 50 MB and video at 500 MB. Public access is required because
-   media is played directly in visitors' browsers. Vercel manages this token when
-   the store is connected; never commit it or share it in chat.
+   OAuth callback and payment webhooks to your deployed domain. Supabase's
+   service-role key must remain a server-side environment variable.
+6. To enable durable BloodBeat audio and DemonTube video uploads, create the
+   public Supabase buckets described above and add the Supabase environment
+   variables to Vercel. Files upload directly from the browser to Supabase
+   Storage, avoiding Vercel Functions' request-size limit.
 
 Vercel runs Django as a serverless function. Use persistent PostgreSQL and
 external object storage for profile uploads: files written to the function's
 local filesystem are not durable. Static assets are handled separately by the
 Vercel CDN. Serverless database connections are not kept open between requests.
-New audio and video uploads use Vercel Blob; PostgreSQL stores their URLs and
-catalog metadata, not the large media bytes. Existing files saved to Django's
-local media directory are not automatically moved and may not persist across
-deployments.
+New audio and video uploads use Supabase Storage; PostgreSQL stores their URLs
+and catalog metadata, not the large media bytes. Existing files saved to
+Django's local media directory are not automatically moved and may not persist
+across deployments.
 
 ## Gmail SMTP
 

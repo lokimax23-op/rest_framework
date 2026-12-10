@@ -63,9 +63,9 @@ urlpatterns = [
     ),
     path('beats/', nexus_views.beats_hub, name='beats_hub'),
     path(
-        'beats/blob-upload-authorize/',
-        nexus_views.beat_blob_upload_authorize,
-        name='beat_blob_upload_authorize',
+        'media/upload-sign/',
+        nexus_views.media_upload_sign,
+        name='media_upload_sign',
     ),
     path(
         'beats/<int:track_id>/play/',

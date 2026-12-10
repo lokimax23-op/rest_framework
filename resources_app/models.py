@@ -14,6 +14,23 @@ AUDIO_UPLOAD_MAX_FILE_BYTES = 50 * 1024 * 1024
 VIDEO_UPLOAD_MAX_FILE_BYTES = 500 * 1024 * 1024
 
 
+def _media_download_url(url):
+    parts = urlsplit(url)
+    hostname = (parts.hostname or '').lower()
+    if (
+        '/storage/v1/object/public/' not in parts.path
+        and not hostname.endswith('.public.blob.vercel-storage.com')
+    ):
+        return url
+    query = [
+        (key, value)
+        for key, value in parse_qsl(parts.query, keep_blank_values=True)
+        if key != 'download'
+    ]
+    query.append(('download', '1'))
+    return urlunsplit(parts._replace(query=urlencode(query)))
+
+
 class StudentProfile(models.Model):
     class Gender(models.TextChoices):
         MALE = 'male', 'Male'
@@ -461,7 +478,7 @@ class DemonVideo(models.Model):
         if self.video_url and urlsplit(self.video_url).path.lower().endswith(
             ('.mp4', '.webm', '.ogv')
         ):
-            return self.video_url
+            return _media_download_url(self.video_url)
         return ''
 
     @property
@@ -553,18 +570,5 @@ class InfernalTrack(models.Model):
             parts = urlsplit(self.audio_url)
             if not parts.path.lower().endswith(('.mp3', '.ogg', '.wav')):
                 return ''
-            if parts.hostname and parts.hostname.endswith(
-                '.public.blob.vercel-storage.com'
-            ):
-                query = [
-                    (key, value)
-                    for key, value in parse_qsl(
-                        parts.query,
-                        keep_blank_values=True,
-                    )
-                    if key != 'download'
-                ]
-                query.append(('download', '1'))
-                return urlunsplit(parts._replace(query=urlencode(query)))
-            return self.audio_url
+            return _media_download_url(self.audio_url)
         return ''

@@ -9,7 +9,7 @@ from django.db.models import F, Q
 from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.text import slugify
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_POST
 
 from .models import (
     AUDIO_UPLOAD_MAX_FILE_BYTES,
@@ -19,6 +19,7 @@ from .models import (
     InfernalTrack,
     PulsePost,
 )
+from .supabase_storage import media_upload_sign
 
 
 class PulsePostForm(forms.ModelForm):
@@ -52,7 +53,7 @@ class DemonVideoForm(forms.ModelForm):
         ),
         help_text=(
             'Upload an MP4, WebM, or OGV file up to 500 MB. '
-            'On Vercel, the file uploads directly to Blob storage. '
+            'When configured, the file uploads directly to Supabase Storage. '
             'If both a file and URL are provided, the uploaded file is used.'
         ),
     )
@@ -140,7 +141,7 @@ class InfernalTrackForm(forms.ModelForm):
         ),
         help_text=(
             'Upload an MP3, OGG, or WAV file up to 50 MB. '
-            'On Vercel, the file uploads directly to Blob storage. '
+            'When configured, the file uploads directly to Supabase Storage. '
             'If both a file and URL are provided, the uploaded file is used.'
         ),
     )
@@ -337,7 +338,7 @@ def streams_hub(request):
             'active_category': active_category,
             'search_query': query,
             'categories': categories,
-            'direct_blob_upload': settings.VERCEL,
+            'direct_supabase_upload': settings.SUPABASE_MEDIA_ENABLED,
             'video_upload_max_file_bytes': VIDEO_UPLOAD_MAX_FILE_BYTES,
         },
     )
@@ -492,17 +493,10 @@ def beats_hub(request):
             'form': form,
             'active_genre': active_genre,
             'genres': genres,
-            'direct_blob_upload': settings.VERCEL,
+            'direct_supabase_upload': settings.SUPABASE_MEDIA_ENABLED,
             'audio_upload_max_file_bytes': AUDIO_UPLOAD_MAX_FILE_BYTES,
         },
     )
-
-
-@require_GET
-def beat_blob_upload_authorize(request):
-    if not request.user.is_authenticated:
-        return JsonResponse({'detail': 'Authentication required.'}, status=401)
-    return JsonResponse({'authenticated': True})
 
 
 def _track_audio_file_response(track, *, as_attachment=False):
