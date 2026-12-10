@@ -3,16 +3,18 @@ import hmac
 import json
 import re
 import tempfile
+from pathlib import Path
 from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core import mail
 from django.test import TestCase, override_settings
 from django.utils.datastructures import MultiValueDict
+from PIL import Image
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -35,6 +37,7 @@ from .models import (
     StudentProfile,
     SubscriptionCheckout,
 )
+from .profile_storage import ProfilePictureStorage
 
 
 def force_login_verified(client, user):
@@ -629,6 +632,151 @@ class StudentPortalTests(TestCase):
         self.assertRedirects(response, '/accounts/login/')
         created_user.refresh_from_db()
         self.assertTrue(created_user.is_active)
+
+    @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+    def test_registration_saves_uploaded_profile_picture(self):
+        image_data = BytesIO()
+        Image.new('RGB', (1, 1), color='red').save(image_data, format='PNG')
+        image = SimpleUploadedFile(
+            'avatar.png',
+            image_data.getvalue(),
+            content_type='image/png',
+        )
+
+        with tempfile.TemporaryDirectory() as media_root:
+            with self.settings(
+                SUPABASE_MEDIA_ENABLED=False,
+                DEBUG=True,
+                MEDIA_ROOT=media_root,
+            ):
+                response = self.client.post(
+                    '/register/',
+                    {
+                        'username': 'photostudent',
+                        'first_name': 'Photo',
+                        'last_name': 'Student',
+                        'email': 'photo@example.com',
+                        'phone': '08098765432',
+                        'gender': StudentProfile.Gender.NON_BINARY,
+                        'password1': 'SafeCoursePass!882',
+                        'password2': 'SafeCoursePass!882',
+                        'profile_picture': image,
+                    },
+                )
+
+                self.assertRedirects(response, '/accounts/login/')
+                profile = StudentProfile.objects.get(
+                    user__username='photostudent',
+                )
+                self.assertNotEqual(
+                    profile.profile_picture.name,
+                    'profiles/default.png',
+                )
+                self.assertTrue(
+                    (Path(media_root) / profile.profile_picture.name).is_file()
+                )
+
+    def test_student_can_update_and_see_profile_picture(self):
+        image_data = BytesIO()
+        Image.new('RGB', (1, 1), color='blue').save(image_data, format='PNG')
+        image = SimpleUploadedFile(
+            'avatar.png',
+            image_data.getvalue(),
+            content_type='image/png',
+        )
+        force_login_verified(self.client, self.user)
+
+        with tempfile.TemporaryDirectory() as media_root:
+            with self.settings(
+                SUPABASE_MEDIA_ENABLED=False,
+                DEBUG=True,
+                MEDIA_ROOT=media_root,
+            ):
+                response = self.client.post(
+                    '/dashboard/profile-picture/',
+                    {'profile_picture': image},
+                )
+                self.assertRedirects(response, '/dashboard/')
+
+                self.profile.refresh_from_db()
+                self.assertNotEqual(
+                    self.profile.profile_picture.name,
+                    'profiles/default.png',
+                )
+                response = self.client.get('/dashboard/')
+                self.assertContains(response, self.profile.profile_picture.name)
+
+    @patch(
+        'resources_app.profile_storage.urlopen',
+        side_effect=URLError('storage unavailable'),
+    )
+    def test_signup_reports_profile_storage_failure(self, _urlopen):
+        image_data = BytesIO()
+        Image.new('RGB', (1, 1), color='green').save(image_data, format='PNG')
+        image = SimpleUploadedFile(
+            'avatar.png',
+            image_data.getvalue(),
+            content_type='image/png',
+        )
+
+        with self.settings(
+            SUPABASE_MEDIA_ENABLED=True,
+            SUPABASE_URL='https://storage.example',
+            SUPABASE_SERVICE_ROLE_KEY='test-service-role-key',
+            SUPABASE_PROFILE_BUCKET='profiles',
+            DEBUG=False,
+        ):
+            response = self.client.post(
+                '/register/',
+                {
+                    'username': 'storagefailure',
+                    'first_name': 'Storage',
+                    'last_name': 'Failure',
+                    'email': 'storagefailure@example.com',
+                    'phone': '08098765432',
+                    'gender': StudentProfile.Gender.NON_BINARY,
+                    'password1': 'SafeCoursePass!882',
+                    'password2': 'SafeCoursePass!882',
+                    'profile_picture': image,
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'could not save your profile picture')
+        self.assertFalse(
+            get_user_model().objects.filter(username='storagefailure').exists()
+        )
+        _urlopen.assert_called_once()
+
+    @patch('resources_app.profile_storage.urlopen')
+    def test_profile_picture_uses_public_supabase_bucket(self, _urlopen):
+        image_data = BytesIO()
+        Image.new('RGB', (1, 1), color='yellow').save(image_data, format='PNG')
+        image = SimpleUploadedFile(
+            'avatar.png',
+            image_data.getvalue(),
+            content_type='text/html',
+        )
+        storage = ProfilePictureStorage()
+
+        with self.settings(
+            SUPABASE_MEDIA_ENABLED=True,
+            SUPABASE_URL='https://storage.example',
+            SUPABASE_SERVICE_ROLE_KEY='sb_secret_test',
+            SUPABASE_PROFILE_BUCKET='profiles',
+            DEBUG=False,
+        ):
+            stored_name = storage.save('profiles/avatar.png', image)
+            public_url = storage.url(stored_name)
+
+        self.assertTrue(stored_name.startswith('profiles/'))
+        self.assertIn(
+            '/storage/v1/object/public/profiles/',
+            public_url,
+        )
+        request = _urlopen.call_args.args[0]
+        self.assertEqual(request.get_method(), 'POST')
+        self.assertEqual(request.get_header('Content-type'), 'image/png')
 
     @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
     def test_login_code_rejects_incorrect_code(self):

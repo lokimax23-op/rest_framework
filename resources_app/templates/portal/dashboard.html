@@ -11,12 +11,25 @@
 <section class="section">
     <div class="container dashboard-layout">
         <aside class="profile-card demon-panel is-featured">
-            <span class="profile-initials">{{ profile.user.first_name|first|upper }}{{ profile.user.last_name|first|upper }}</span>
+            {% if profile.profile_picture and profile.profile_picture.name != 'profiles/default.png' %}
+                <img class="profile-initials avatar-image" src="{{ profile.profile_picture.url }}" alt="{{ profile.user.get_full_name|default:profile.user.username }} profile picture">
+            {% else %}
+                <span class="profile-initials">{{ profile.user.first_name|first|upper }}{{ profile.user.last_name|first|upper }}</span>
+            {% endif %}
             <h2 style="font-family: var(--font-display); margin-top: 0;">{{ profile.user.get_full_name|default:profile.user.username }}</h2>
             <p class="author-handle">@{{ profile.user.username }}</p>
             <p><strong>Gender</strong><br>{{ profile.get_gender_display }}</p>
             <p><strong>Phone</strong><br>{{ profile.phone }}</p>
             <p><strong>Email</strong><br>{{ profile.user.email }}</p>
+            <form method="post" action="{% url 'update_profile_picture' %}" enctype="multipart/form-data" class="portal-form">
+                {% csrf_token %}
+                <label class="form-field">
+                    <span>Update profile picture</span>
+                    <input type="file" name="profile_picture" accept="image/jpeg,image/png,image/webp" required>
+                    <small class="help-text">JPEG, PNG, or WebP; maximum size 5 MB.</small>
+                </label>
+                <button class="primary-btn" type="submit">Save picture</button>
+            </form>
         </aside>
         <div class="dashboard-main" style="display: grid; gap: 1.5rem;">
             <div>

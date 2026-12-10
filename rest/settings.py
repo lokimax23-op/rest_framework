@@ -30,6 +30,10 @@ SUPABASE_SERVICE_ROLE_KEY = config(
 ).strip()
 SUPABASE_AUDIO_BUCKET = config('SUPABASE_AUDIO_BUCKET', default='tracks').strip()
 SUPABASE_VIDEO_BUCKET = config('SUPABASE_VIDEO_BUCKET', default='videos').strip()
+SUPABASE_PROFILE_BUCKET = config(
+    'SUPABASE_PROFILE_BUCKET',
+    default='profiles',
+).strip()
 SUPABASE_MEDIA_ENABLED = bool(SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)
 DEBUG = config('DEBUG', default=not VERCEL, cast=bool)
 SECRET_KEY = config(

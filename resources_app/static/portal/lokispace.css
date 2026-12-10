@@ -244,6 +244,27 @@ a:hover {
     gap: 0.55rem;
 }
 
+.nav-profile-link {
+    display: inline-flex;
+    border-radius: 50%;
+}
+
+.nav-profile-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.nav-profile-initials {
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, var(--crimson), var(--violet));
+    color: #fff;
+    font-weight: 700;
+}
+
 .cmd-trigger {
     display: inline-flex;
     align-items: center;
@@ -746,6 +767,11 @@ a:hover {
     border: 1px solid rgba(255, 107, 43, 0.5);
     box-shadow: 0 0 14px rgba(255, 30, 66, 0.3);
     flex-shrink: 0;
+}
+
+.avatar-image {
+    display: block;
+    object-fit: cover;
 }
 
 .author-name {

@@ -1,13 +1,49 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
+from django.core.validators import FileExtensionValidator
 from django.db import transaction
 
 from allauth.socialaccount.forms import SignupForm as SocialSignupForm
 
-from .models import InstructorApplication, StudentProfile
+from .models import (
+    PROFILE_PICTURE_MAX_FILE_BYTES,
+    InstructorApplication,
+    StudentProfile,
+)
 
 User = get_user_model()
+
+
+class ProfilePictureField(forms.ImageField):
+    def __init__(self, **kwargs):
+        kwargs.setdefault('required', False)
+        kwargs.setdefault(
+            'validators',
+            [FileExtensionValidator(['jpg', 'jpeg', 'png', 'webp'])],
+        )
+        kwargs.setdefault(
+            'widget',
+            forms.ClearableFileInput(
+                attrs={'accept': 'image/jpeg,image/png,image/webp'}
+            ),
+        )
+        kwargs.setdefault(
+            'help_text',
+            'JPEG, PNG, or WebP; maximum size 5 MB.',
+        )
+        super().__init__(**kwargs)
+
+    def clean(self, data, initial=None):
+        profile_picture = super().clean(data, initial)
+        if (
+            profile_picture
+            and profile_picture.size > PROFILE_PICTURE_MAX_FILE_BYTES
+        ):
+            raise forms.ValidationError(
+                'Profile pictures must be 5 MB or smaller.'
+            )
+        return profile_picture
 
 
 class StudentRegistrationForm(UserCreationForm):
@@ -16,7 +52,9 @@ class StudentRegistrationForm(UserCreationForm):
     email = forms.EmailField()
     phone = forms.CharField(max_length=15)
     gender = forms.ChoiceField(choices=StudentProfile.Gender.choices)
-    profile_picture = forms.ImageField(required=False)
+    profile_picture = ProfilePictureField(
+        help_text='Optional. JPEG, PNG, or WebP; maximum size 5 MB.'
+    )
 
     class Meta(UserCreationForm.Meta):
         model = User
@@ -62,6 +100,14 @@ class StudentRegistrationForm(UserCreationForm):
                 ),
             )
         return user
+
+
+class ProfilePictureUpdateForm(forms.ModelForm):
+    profile_picture = ProfilePictureField()
+
+    class Meta:
+        model = StudentProfile
+        fields = ('profile_picture',)
 
 
 class NewsletterSubscriptionForm(forms.Form):

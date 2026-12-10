@@ -203,7 +203,7 @@ def pulse_feed(request):
     query = request.GET.get('q', '').strip()
     posts = (
         PulsePost.objects.filter(parent__isnull=True)
-        .select_related('author')
+        .select_related('author', 'author__profile')
         .prefetch_related('replies__author', 'liked_by', 'reposted_by')
     )
     if active_tag:

@@ -6,11 +6,14 @@ from django.db import models
 from django.db.models import Q
 from django.urls import reverse
 
+from .profile_storage import ProfilePictureStorage
+
 
 ASSIGNMENT_ATTACHMENT_MAX_FILE_BYTES = 4 * 1024 * 1024
 ASSIGNMENT_ATTACHMENT_MAX_FILES = 5
 ASSIGNMENT_ATTACHMENT_MAX_TOTAL_BYTES = 4 * 1024 * 1024
 AUDIO_UPLOAD_MAX_FILE_BYTES = 50 * 1024 * 1024
+PROFILE_PICTURE_MAX_FILE_BYTES = 5 * 1024 * 1024
 VIDEO_UPLOAD_MAX_FILE_BYTES = 500 * 1024 * 1024
 
 
@@ -61,6 +64,7 @@ class StudentProfile(models.Model):
         upload_to='profiles/',
         default='profiles/default.png',
         blank=True,
+        storage=ProfilePictureStorage(),
     )
 
     def __str__(self):

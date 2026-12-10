@@ -96,7 +96,11 @@
             <article class="demon-panel tilt-card pulse-card reveal-up">
                 <div class="pulse-head">
                     <div class="author-chip">
-                        <span class="demon-avatar">{{ post.author.username|first|upper }}</span>
+                        {% if post.author.profile.profile_picture and post.author.profile.profile_picture.name != 'profiles/default.png' %}
+                            <img class="demon-avatar avatar-image" src="{{ post.author.profile.profile_picture.url }}" alt="">
+                        {% else %}
+                            <span class="demon-avatar">{{ post.author.username|first|upper }}</span>
+                        {% endif %}
                         <div>
                             <span class="author-name">{{ post.author.get_full_name|default:post.author.username }}</span>
                             <span class="author-handle">@{{ post.author.username }} · {{ post.created_at|timesince }} ago</span>

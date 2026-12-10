@@ -31,6 +31,7 @@ from .email_auth import (
 from .forms import (
     InstructorApplicationForm,
     NewsletterSubscriptionForm,
+    ProfilePictureUpdateForm,
     StudentRegistrationForm,
 )
 from .models import (
@@ -72,6 +73,7 @@ from .payments import (
     valid_paystack_signature,
     verify_paystack_transaction,
 )
+from .profile_storage import ProfilePictureStorageError
 
 logger = logging.getLogger(__name__)
 
@@ -95,7 +97,7 @@ def portal_home(request):
         ),
         'pulses': (
             PulsePost.objects.filter(parent__isnull=True)
-            .select_related('author')
+            .select_related('author', 'author__profile')
             .prefetch_related('liked_by', 'reposted_by', 'replies')[:4]
         ),
         'videos': DemonVideo.objects.select_related('creator')[:4],
@@ -280,6 +282,32 @@ def student_dashboard(request):
             'page_title': 'LokiSpace Crypt',
         },
     )
+
+
+@login_required
+@require_POST
+def update_profile_picture(request):
+    profile = get_object_or_404(StudentProfile, user=request.user)
+    form = ProfilePictureUpdateForm(
+        request.POST,
+        request.FILES,
+        instance=profile,
+    )
+    if form.is_valid():
+        try:
+            form.save()
+        except ProfilePictureStorageError as error:
+            form.add_error('profile_picture', str(error))
+        else:
+            messages.success(request, 'Your profile picture has been updated.')
+            return redirect('student_dashboard')
+
+    error_message = form.errors.get('profile_picture')
+    if error_message:
+        messages.error(request, str(error_message[0]))
+    else:
+        messages.error(request, 'Choose a valid profile picture.')
+    return redirect('student_dashboard')
 
 
 @login_required
@@ -759,25 +787,30 @@ def register(request):
         return redirect('student_dashboard')
     form = StudentRegistrationForm(
         request.POST if request.method == 'POST' else None,
+        request.FILES if request.method == 'POST' else None,
     )
     if request.method == 'POST' and form.is_valid():
-        user = form.save()
         try:
-            send_signup_verification(request, user)
-        except (OSError, smtplib.SMTPException, ValueError):
-            logger.exception('Could not send a student account verification email.')
-            user.delete()
-            form.add_error(
-                None,
-                'We could not send your verification email. Please try again later.',
-            )
+            user = form.save()
+        except ProfilePictureStorageError as error:
+            form.add_error('profile_picture', str(error))
         else:
-            send_account_activity_notification(user, 'signup')
-            messages.success(
-                request,
-                'Your account was created. Check your email to verify it before logging in.',
-            )
-            return redirect('login')
+            try:
+                send_signup_verification(request, user)
+            except (OSError, smtplib.SMTPException, ValueError):
+                logger.exception('Could not send a student account verification email.')
+                user.delete()
+                form.add_error(
+                    None,
+                    'We could not send your verification email. Please try again later.',
+                )
+            else:
+                send_account_activity_notification(user, 'signup')
+                messages.success(
+                    request,
+                    'Your account was created. Check your email to verify it before logging in.',
+                )
+                return redirect('login')
     return render(
         request,
         'portal/register.html',
