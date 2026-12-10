@@ -3,6 +3,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 import logging
+import re
 from uuid import uuid4
 
 from django.conf import settings
@@ -98,7 +99,39 @@ def media_upload_sign(request):
         with urlopen(storage_request, timeout=15) as response:
             signed_upload = json.loads(response.read().decode('utf-8'))
     except HTTPError as error:
-        logger.warning('Supabase Storage signing returned HTTP %s.', error.code)
+        try:
+            upstream_error = json.loads(error.read().decode('utf-8'))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            upstream_error = {}
+        if not isinstance(upstream_error, dict):
+            upstream_error = {}
+        upstream_code = upstream_error.get('code')
+        if not isinstance(upstream_code, str) or not re.fullmatch(
+            r'[A-Za-z][A-Za-z0-9_-]{0,50}', upstream_code
+        ):
+            upstream_code = 'unknown'
+        upstream_message = upstream_error.get('message')
+        if isinstance(upstream_message, str):
+            upstream_message = upstream_message.replace(path, '[object path]')
+            upstream_message = re.sub(
+                r'(?:sb_secret_|eyJ)[A-Za-z0-9._-]+',
+                '[redacted-credential]',
+                upstream_message,
+            )
+            upstream_message = re.sub(
+                r'\b[0-9a-fA-F]{32,64}\b',
+                '[redacted-id]',
+                upstream_message,
+            )
+            safe_message = ' '.join(upstream_message.split())[:160]
+        else:
+            safe_message = 'no message'
+        logger.warning(
+            'Supabase Storage signing returned HTTP %s (code %s): %s.',
+            error.code,
+            upstream_code,
+            safe_message,
+        )
         return JsonResponse(
             {'error': 'Supabase could not prepare this upload.'},
             status=502,
