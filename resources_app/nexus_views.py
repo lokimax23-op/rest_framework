@@ -13,11 +13,13 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .models import (
     AUDIO_UPLOAD_MAX_FILE_BYTES,
+    VIDEO_UPLOAD_MAX_FILE_BYTES,
     DemonVideo,
     GameRepo,
     InfernalTrack,
     PulsePost,
 )
+from .supabase_storage import media_upload_sign
 
 
 class PulsePostForm(forms.ModelForm):
@@ -44,9 +46,28 @@ class PulsePostForm(forms.ModelForm):
 
 
 class DemonVideoForm(forms.ModelForm):
+    video_file = forms.FileField(
+        required=False,
+        widget=forms.ClearableFileInput(
+            attrs={'accept': '.mp4,.webm,.ogv,video/mp4,video/webm,video/ogg'}
+        ),
+        help_text=(
+            'Upload an MP4, WebM, or OGV file up to 500 MB. '
+            'When configured, the file uploads directly to Supabase Storage. '
+            'If both a file and URL are provided, the uploaded file is used.'
+        ),
+    )
+
     class Meta:
         model = DemonVideo
-        fields = ('title', 'category', 'duration_label', 'video_url', 'description')
+        fields = (
+            'title',
+            'category',
+            'duration_label',
+            'video_file',
+            'video_url',
+            'description',
+        )
         widgets = {
             'title': forms.TextInput(
                 attrs={'placeholder': 'Boss Phase II AI State Machine'}
@@ -65,6 +86,12 @@ class DemonVideoForm(forms.ModelForm):
                 }
             ),
         }
+
+    def clean_video_file(self):
+        video_file = self.cleaned_data.get('video_file')
+        if video_file and video_file.size > VIDEO_UPLOAD_MAX_FILE_BYTES:
+            raise ValidationError('Video files must be 500 MB or smaller.')
+        return video_file
 
 
 class GameRepoForm(forms.ModelForm):
@@ -114,7 +141,7 @@ class InfernalTrackForm(forms.ModelForm):
         ),
         help_text=(
             'Upload an MP3, OGG, or WAV file up to 50 MB. '
-            'On Vercel, the file uploads directly to Blob storage. '
+            'When configured, the file uploads directly to Supabase Storage. '
             'If both a file and URL are provided, the uploaded file is used.'
         ),
     )
@@ -274,7 +301,7 @@ def streams_hub(request):
     if request.method == 'POST':
         if not request.user.is_authenticated:
             return redirect('login')
-        form = DemonVideoForm(request.POST)
+        form = DemonVideoForm(request.POST, request.FILES)
         if form.is_valid():
             video = form.save(commit=False)
             video.creator = request.user
@@ -311,6 +338,8 @@ def streams_hub(request):
             'active_category': active_category,
             'search_query': query,
             'categories': categories,
+            'direct_supabase_upload': settings.SUPABASE_MEDIA_ENABLED,
+            'video_upload_max_file_bytes': VIDEO_UPLOAD_MAX_FILE_BYTES,
         },
     )
 
@@ -329,7 +358,7 @@ def stream_watch(request, video_id):
             'creator': video.creator.get_full_name() or video.creator.username,
             'category': video.category,
             'description': video.description,
-            'video_url': video.video_url,
+            'video_url': video.playback_url,
             'accent_color': video.accent_color,
             'views_count': video.views_count,
         }
@@ -464,17 +493,10 @@ def beats_hub(request):
             'form': form,
             'active_genre': active_genre,
             'genres': genres,
-            'direct_blob_upload': settings.VERCEL,
+            'direct_supabase_upload': settings.SUPABASE_MEDIA_ENABLED,
             'audio_upload_max_file_bytes': AUDIO_UPLOAD_MAX_FILE_BYTES,
         },
     )
-
-
-@require_GET
-def beat_blob_upload_authorize(request):
-    if not request.user.is_authenticated:
-        return JsonResponse({'detail': 'Authentication required.'}, status=401)
-    return JsonResponse({'authenticated': True})
 
 
 def _track_audio_file_response(track, *, as_attachment=False):

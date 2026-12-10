@@ -61,8 +61,8 @@
             enctype="multipart/form-data"
             class="demon-panel portal-form"
             style="max-width: 660px;"
-            data-direct-blob-upload="{{ direct_blob_upload|yesno:'true,false' }}"
-            data-upload-endpoint="/api/beat-upload"
+            data-direct-supabase-upload="{{ direct_supabase_upload|yesno:'true,false' }}"
+            data-upload-endpoint="{% url 'media_upload_sign' %}"
             data-upload-max-bytes="{{ audio_upload_max_file_bytes }}"
         >
             {% csrf_token %}
@@ -82,7 +82,7 @@
         {% endif %}
     </div>
 </section>
-{% if direct_blob_upload %}
+{% if direct_supabase_upload %}
 <script src="{% static 'portal/bloodbeat-upload.js' %}" defer></script>
 {% endif %}
 {% endblock %}

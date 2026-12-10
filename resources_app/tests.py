@@ -1848,17 +1848,83 @@ class LokiSpaceNexusTests(TestCase):
             description='Watch-only YouTube source.',
             video_url='https://www.youtube.com/watch?v=abcdefghijk',
         )
+        supabase_video = DemonVideo.objects.create(
+            creator=self.user,
+            title='Supabase Video',
+            description='A video stored in Supabase Storage.',
+            video_url=(
+                'https://project.supabase.co/storage/v1/object/public/'
+                'videos/video/clip.mp4?cache=1&download=0'
+            ),
+        )
 
         page = self.client.get('/streams/')
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, video.title)
         self.assertContains(page, downloadable_video.download_url)
+        self.assertContains(page, supabase_video.download_url)
+        self.assertEqual(
+            supabase_video.download_url,
+            (
+                'https://project.supabase.co/storage/v1/object/public/'
+                'videos/video/clip.mp4?cache=1&download=1'
+            ),
+        )
         self.assertContains(page, 'Download video')
         self.assertEqual(youtube_video.download_url, '')
 
         watch_res = self.client.post(f'/streams/{video.pk}/watch/')
         self.assertEqual(watch_res.status_code, 200)
         self.assertEqual(watch_res.json()['views_count'], initial_views + 1)
+
+    def test_demontube_upload_persists_video_file_outside_database(self):
+        force_login_verified(self.client, self.user)
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                response = self.client.post(
+                    '/streams/',
+                    {
+                        'title': 'Uploaded MP4',
+                        'category': 'Devlog',
+                        'duration_label': '00:12',
+                        'description': 'A short uploaded capture.',
+                        'video_file': SimpleUploadedFile(
+                            'capture.mp4',
+                            b'video sample bytes',
+                            content_type='video/mp4',
+                        ),
+                    },
+                )
+                self.assertRedirects(response, '/streams/')
+
+                video = DemonVideo.objects.get(title='Uploaded MP4')
+                self.assertEqual(video.video_file.name, 'videos/capture.mp4')
+                self.assertEqual(video.playback_url, video.video_file.url)
+                self.assertEqual(video.download_url, video.video_file.url)
+                with video.video_file.open('rb') as stored_video:
+                    self.assertEqual(stored_video.read(), b'video sample bytes')
+
+                watch_response = self.client.post(
+                    f'/streams/{video.pk}/watch/'
+                )
+                self.assertEqual(watch_response.status_code, 200)
+                self.assertEqual(
+                    watch_response.json()['video_url'],
+                    video.video_file.url,
+                )
+
+    @override_settings(SUPABASE_MEDIA_ENABLED=True)
+    def test_demontube_upload_uses_direct_supabase_storage_when_configured(self):
+        force_login_verified(self.client, self.user)
+        response = self.client.get('/streams/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-direct-supabase-upload="true"')
+        self.assertContains(response, 'data-upload-endpoint="/media/upload-sign/"')
+        self.assertContains(response, 'data-upload-max-bytes="524288000"')
+        self.assertRegex(
+            response.content.decode(),
+            r'portal/bloodbeat-upload(?:\.[a-f0-9]+)?\.js',
+        )
 
     def test_hellforge_create_detail_and_star_toggle(self):
         force_login_verified(self.client, self.user)
@@ -1900,28 +1966,88 @@ class LokiSpaceNexusTests(TestCase):
         self.assertEqual(play_res.json()['plays_count'], initial_plays + 1)
         self.assertEqual(play_res.json()['synth_preset'], track.synth_preset)
 
-    def test_bloodbeat_blob_upload_authorization_requires_verified_login(self):
-        response = self.client.get('/beats/blob-upload-authorize/')
+    def test_supabase_media_signing_requires_login(self):
+        response = self.client.post(
+            '/media/upload-sign/',
+            data=json.dumps({
+                'kind': 'audio',
+                'filename': 'track.mp3',
+                'contentType': 'audio/mpeg',
+                'size': 1024,
+            }),
+            content_type='application/json',
+        )
         self.assertEqual(response.status_code, 401)
 
+    @override_settings(
+        SUPABASE_MEDIA_ENABLED=True,
+        SUPABASE_URL='https://project.supabase.co',
+        SUPABASE_SERVICE_ROLE_KEY='server-only-key',
+        SUPABASE_AUDIO_BUCKET='tracks',
+        SUPABASE_VIDEO_BUCKET='videos',
+    )
+    def test_supabase_media_signing_returns_single_object_upload_url(self):
         force_login_verified(self.client, self.user)
-        response = self.client.get('/beats/blob-upload-authorize/')
+        payload = {
+            'kind': 'audio',
+            'filename': 'track.mp3',
+            'contentType': 'audio/mpeg',
+            'size': 1024,
+        }
+        signed = BytesIO(json.dumps({'token': 'temporary-upload-token'}).encode())
+        with patch('resources_app.supabase_storage.urlopen', return_value=signed) as call:
+            response = self.client.post(
+                '/media/upload-sign/',
+                data=json.dumps(payload),
+                content_type='application/json',
+            )
+
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {'authenticated': True})
+        result = response.json()
+        self.assertIn(
+            f'/storage/v1/object/upload/sign/tracks/audio/{self.user.pk}/',
+            result['uploadUrl'],
+        )
+        self.assertIn('token=temporary-upload-token', result['uploadUrl'])
+        self.assertIn(
+            f'/storage/v1/object/public/tracks/audio/{self.user.pk}/',
+            result['publicUrl'],
+        )
+        self.assertNotIn('server-only-key', response.content.decode())
+        storage_request = call.call_args.args[0]
+        self.assertEqual(storage_request.get_method(), 'POST')
 
-        session = self.client.session
-        session['email_2fa_pending'] = True
-        session.save()
-        response = self.client.get('/beats/blob-upload-authorize/')
-        self.assertEqual(response.status_code, 302)
+    @override_settings(
+        SUPABASE_MEDIA_ENABLED=True,
+        SUPABASE_URL='https://project.supabase.co',
+        SUPABASE_SERVICE_ROLE_KEY='server-only-key',
+        SUPABASE_AUDIO_BUCKET='tracks',
+        SUPABASE_VIDEO_BUCKET='videos',
+    )
+    def test_supabase_media_signing_rejects_oversized_audio_before_api_call(self):
+        force_login_verified(self.client, self.user)
+        payload = {
+            'kind': 'audio',
+            'filename': 'track.mp3',
+            'contentType': 'audio/mpeg',
+            'size': 50 * 1024 * 1024 + 1,
+        }
+        with patch('resources_app.supabase_storage.urlopen') as call:
+            response = self.client.post(
+                '/media/upload-sign/',
+                data=json.dumps(payload),
+                content_type='application/json',
+            )
+        self.assertEqual(response.status_code, 400)
+        call.assert_not_called()
 
-    @override_settings(VERCEL=True)
-    def test_bloodbeat_hub_uses_direct_blob_upload_on_vercel(self):
+    @override_settings(SUPABASE_MEDIA_ENABLED=True)
+    def test_bloodbeat_hub_uses_direct_supabase_upload_when_configured(self):
         force_login_verified(self.client, self.user)
         response = self.client.get('/beats/')
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'data-direct-blob-upload="true"')
-        self.assertContains(response, 'data-upload-endpoint="/api/beat-upload"')
+        self.assertContains(response, 'data-direct-supabase-upload="true"')
+        self.assertContains(response, 'data-upload-endpoint="/media/upload-sign/"')
         self.assertRegex(
             response.content.decode(),
             r'portal/bloodbeat-upload(?:\.[a-f0-9]+)?\.js',
@@ -2007,6 +2133,22 @@ class LokiSpaceNexusTests(TestCase):
             (
                 'https://store.public.blob.vercel-storage.com/'
                 'tracks/track-random.mp3?version=1&download=1'
+            ),
+        )
+
+        supabase_track = InfernalTrack.objects.create(
+            artist=self.user,
+            title='Supabase BloodBeat',
+            audio_url=(
+                'https://project.supabase.co/storage/v1/object/public/'
+                'tracks/audio/demo.mp3?cache=1&download=0'
+            ),
+        )
+        self.assertEqual(
+            supabase_track.download_url,
+            (
+                'https://project.supabase.co/storage/v1/object/public/'
+                'tracks/audio/demo.mp3?cache=1&download=1'
             ),
         )
 
