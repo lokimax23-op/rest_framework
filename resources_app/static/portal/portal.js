@@ -3,9 +3,59 @@ document.addEventListener('DOMContentLoaded', () => {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
     const themeToggle = document.querySelector('.theme-toggle');
+    const themeBrandNames = {
+        good: [
+            ['HellForge', 'DevForge'],
+            ['DemonTube', 'Noxis'],
+            ['BloodBeat', 'LokiBeat'],
+        ],
+        bad: [
+            ['DevForge', 'HellForge'],
+            ['Noxis', 'DemonTube'],
+            ['LokiBeat', 'BloodBeat'],
+        ],
+    };
+    const applyThemeBrandNames = (theme) => {
+        const replacements = themeBrandNames[theme];
+        const replaceNames = (value) => replacements.reduce(
+            (text, [from, to]) => text.replace(new RegExp(`\\b${from}\\b`, 'gi'), to),
+            value
+        );
+        const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        let textNode;
+        while ((textNode = textWalker.nextNode())) {
+            if (!textNode.parentElement.closest('script, style')) {
+                textNode.nodeValue = replaceNames(textNode.nodeValue);
+            }
+        }
+        document.querySelectorAll(
+            '[aria-label], [title], [placeholder], [alt], [data-text], [data-title], [data-description]'
+        ).forEach((element) => {
+            for (const attribute of [
+                'aria-label',
+                'title',
+                'placeholder',
+                'alt',
+                'data-text',
+                'data-title',
+                'data-description',
+            ]) {
+                if (element.hasAttribute(attribute)) {
+                    element.setAttribute(attribute, replaceNames(element.getAttribute(attribute)));
+                }
+            }
+        });
+        document.querySelectorAll('meta[content]').forEach((element) => {
+            element.content = replaceNames(element.content);
+        });
+        document.title = replaceNames(document.title);
+    };
+
     const setTheme = (theme) => {
         const isBadMode = theme === 'bad';
-        document.documentElement.dataset.theme = isBadMode ? 'bad' : 'good';
+        const activeTheme = isBadMode ? 'bad' : 'good';
+        document.documentElement.dataset.theme = activeTheme;
+        applyThemeBrandNames(activeTheme);
         if (themeToggle) {
             themeToggle.textContent = isBadMode ? 'Bad Mode' : 'Good Mode';
             themeToggle.setAttribute('aria-pressed', String(isBadMode));
@@ -397,7 +447,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.js-watch-video').forEach((trigger) => {
         trigger.addEventListener('click', async () => {
             const watchUrl = trigger.dataset.watchUrl;
-            const fallbackTitle = trigger.dataset.title || 'DemonTube Stream';
+            const fallbackTitle =
+                trigger.dataset.title ||
+                (document.documentElement.dataset.theme === 'good'
+                    ? 'Noxis Stream'
+                    : 'DemonTube Stream');
             const fallbackDesc = trigger.dataset.description || '';
             const fallbackVideoUrl = trigger.dataset.videoUrl || '';
             const fallbackAccent = trigger.dataset.accent || '#ff1e42';
