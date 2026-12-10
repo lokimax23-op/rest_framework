@@ -2,6 +2,30 @@ document.addEventListener('DOMContentLoaded', () => {
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
+    const themeToggle = document.querySelector('.theme-toggle');
+    const setTheme = (theme) => {
+        const isBadMode = theme === 'bad';
+        document.documentElement.dataset.theme = isBadMode ? 'bad' : 'good';
+        if (themeToggle) {
+            themeToggle.textContent = isBadMode ? 'Bad Mode' : 'Good Mode';
+            themeToggle.setAttribute('aria-pressed', String(isBadMode));
+            themeToggle.setAttribute(
+                'aria-label',
+                `Switch to ${isBadMode ? 'Good' : 'Bad'} Mode`
+            );
+        }
+        try {
+            localStorage.setItem('lokispace-theme', isBadMode ? 'bad' : 'good');
+        } catch (error) {
+            console.warn('LokiSpace could not save the appearance setting.', error);
+        }
+    };
+
+    setTheme(document.documentElement.dataset.theme);
+    themeToggle?.addEventListener('click', () => {
+        setTheme(document.documentElement.dataset.theme === 'bad' ? 'good' : 'bad');
+    });
+
     // 1. Mobile Navigation Drawer
     const menuToggle = document.querySelector('.nav-menu-toggle');
     const navWrap = menuToggle?.closest('.nav-wrap');

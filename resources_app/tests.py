@@ -164,6 +164,8 @@ class StudentPortalTests(TestCase):
         self.assertContains(response, 'Python Foundations')
         self.assertContains(response, 'Active Developer Quests')
         self.assertContains(response, 'LokiSpace')
+        self.assertContains(response, '<html lang="en" data-theme="good">', html=False)
+        self.assertContains(response, '>Good Mode</button>', html=False)
         self.assertContains(
             response,
             '<meta property="og:title" content="LokiSpace | Creator, gaming, and learning community">',
