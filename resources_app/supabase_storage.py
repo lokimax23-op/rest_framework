@@ -86,13 +86,18 @@ def media_upload_sign(request):
         f'{settings.SUPABASE_URL}/storage/v1/object/upload/sign/'
         f'{encoded_bucket}/{encoded_path}'
     )
+    storage_headers = {
+        'apikey': settings.SUPABASE_SERVICE_ROLE_KEY,
+        'x-upsert': 'false',
+    }
+    # Legacy service-role keys are JWTs; new secret keys are not.
+    if settings.SUPABASE_SERVICE_ROLE_KEY.startswith('eyJ'):
+        storage_headers['Authorization'] = (
+            f'Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}'
+        )
     storage_request = Request(
         upload_endpoint,
-        headers={
-            'apikey': settings.SUPABASE_SERVICE_ROLE_KEY,
-            'Authorization': f'Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}',
-            'x-upsert': 'false',
-        },
+        headers=storage_headers,
         method='POST',
     )
     try:
