@@ -87,7 +87,6 @@ def media_upload_sign(request):
     )
     storage_request = Request(
         upload_endpoint,
-        data=b'',
         headers={
             'apikey': settings.SUPABASE_SERVICE_ROLE_KEY,
             'Authorization': f'Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}',
