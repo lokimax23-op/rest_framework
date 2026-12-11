@@ -265,6 +265,12 @@ a:hover {
     font-weight: 700;
 }
 
+.nav-profile-avatar[hidden],
+.demon-avatar[hidden],
+.profile-initials[hidden] {
+    display: none;
+}
+
 .cmd-trigger {
     display: inline-flex;
     align-items: center;
@@ -898,6 +904,17 @@ a:hover {
         transparent 1px,
         transparent 18px
     );
+    z-index: 1;
+    pointer-events: none;
+}
+
+.video-thumbnail {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 0;
 }
 
 .video-play-orb {
@@ -911,7 +928,7 @@ a:hover {
     box-shadow: 0 0 28px rgba(255, 30, 66, 0.75);
     transition: transform 0.25s ease, box-shadow 0.25s ease;
     position: relative;
-    z-index: 1;
+    z-index: 2;
 }
 
 .video-card:hover .video-play-orb {
@@ -930,12 +947,14 @@ a:hover {
     font-size: 0.74rem;
     color: var(--bone);
     border: 1px solid rgba(255, 255, 255, 0.14);
+    z-index: 2;
 }
 
 .video-category-badge {
     position: absolute;
     left: 10px;
     top: 10px;
+    z-index: 2;
     padding: 0.2rem 0.55rem;
     border-radius: 999px;
     background: rgba(5, 4, 8, 0.82);

@@ -73,7 +73,7 @@ from .payments import (
     valid_paystack_signature,
     verify_paystack_transaction,
 )
-from .profile_storage import ProfilePictureStorageError
+from .profile_storage import ImageStorageError
 
 logger = logging.getLogger(__name__)
 
@@ -296,7 +296,7 @@ def update_profile_picture(request):
     if form.is_valid():
         try:
             form.save()
-        except ProfilePictureStorageError as error:
+        except ImageStorageError as error:
             form.add_error('profile_picture', str(error))
         else:
             messages.success(request, 'Your profile picture has been updated.')
@@ -792,7 +792,7 @@ def register(request):
     if request.method == 'POST' and form.is_valid():
         try:
             user = form.save()
-        except ProfilePictureStorageError as error:
+        except ImageStorageError as error:
             form.add_error('profile_picture', str(error))
         else:
             try:

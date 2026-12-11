@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from io import BytesIO
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 from urllib.error import HTTPError, URLError
 
 from django.contrib.auth import get_user_model
@@ -37,7 +37,7 @@ from .models import (
     StudentProfile,
     SubscriptionCheckout,
 )
-from .profile_storage import ProfilePictureStorage
+from .profile_storage import ProfilePictureStorage, VideoThumbnailStorage
 
 
 def force_login_verified(client, user):
@@ -179,6 +179,31 @@ class StudentPortalTests(TestCase):
             '<meta property="og:site_name" content="LokiSpace">',
             html=False,
         )
+
+    def test_profile_picture_is_used_on_home_and_pulse(self):
+        PulsePost.objects.create(
+            author=self.user,
+            content='Show this author avatar.',
+            tag='avatar',
+        )
+        self.profile.profile_picture.name = 'profiles/test-avatar.png'
+        self.profile.save(update_fields=['profile_picture'])
+
+        with self.settings(
+            SUPABASE_MEDIA_ENABLED=True,
+            SUPABASE_URL='https://storage.example',
+            SUPABASE_SERVICE_ROLE_KEY='sb_secret_test',
+            SUPABASE_PROFILE_BUCKET='profiles',
+        ):
+            expected_url = (
+                'https://storage.example/storage/v1/object/public/'
+                'profiles/profiles/test-avatar.png'
+            )
+            home_response = self.client.get('/')
+            pulse_response = self.client.get('/pulse/')
+
+        self.assertContains(home_response, expected_url)
+        self.assertContains(pulse_response, expected_url)
 
     def test_starter_courses_are_loaded_by_migration(self):
         expected_codes = {'WEB101', 'PYT101', 'UIX101', 'DBA101', 'CYB101', 'DSA101'}
@@ -742,20 +767,34 @@ class StudentPortalTests(TestCase):
             )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'could not save your profile picture')
+        self.assertContains(response, 'could not prepare image storage')
         self.assertFalse(
             get_user_model().objects.filter(username='storagefailure').exists()
         )
         _urlopen.assert_called_once()
 
     @patch('resources_app.profile_storage.urlopen')
-    def test_profile_picture_uses_public_supabase_bucket(self, _urlopen):
+    def test_profile_picture_creates_public_bucket_and_uses_public_url(
+        self,
+        _urlopen,
+    ):
+        _urlopen.side_effect = [
+            HTTPError(
+                'https://storage.example/storage/v1/bucket/profiles',
+                404,
+                'Not Found',
+                None,
+                None,
+            ),
+            MagicMock(),
+            MagicMock(),
+        ]
         image_data = BytesIO()
         Image.new('RGB', (1, 1), color='yellow').save(image_data, format='PNG')
         image = SimpleUploadedFile(
             'avatar.png',
             image_data.getvalue(),
-            content_type='text/html',
+            content_type='image/png',
         )
         storage = ProfilePictureStorage()
 
@@ -774,9 +813,62 @@ class StudentPortalTests(TestCase):
             '/storage/v1/object/public/profiles/',
             public_url,
         )
-        request = _urlopen.call_args.args[0]
-        self.assertEqual(request.get_method(), 'POST')
-        self.assertEqual(request.get_header('Content-type'), 'image/png')
+        self.assertEqual(_urlopen.call_count, 3)
+        create_request = _urlopen.call_args_list[1].args[0]
+        self.assertEqual(create_request.get_method(), 'POST')
+        self.assertEqual(create_request.full_url, 'https://storage.example/storage/v1/bucket')
+        self.assertEqual(
+            json.loads(create_request.data),
+            {
+                'id': 'profiles',
+                'name': 'profiles',
+                'public': True,
+                'fileSizeLimit': 5 * 1024 * 1024,
+                'allowedMimeTypes': ['image/jpeg', 'image/png', 'image/webp'],
+            },
+        )
+        upload_request = _urlopen.call_args_list[2].args[0]
+        self.assertEqual(upload_request.get_method(), 'POST')
+        self.assertEqual(upload_request.get_header('Content-type'), 'image/png')
+
+    @patch('resources_app.profile_storage.urlopen')
+    def test_existing_profile_bucket_is_made_public(self, _urlopen):
+        private_bucket = MagicMock()
+        private_bucket.__enter__.return_value.read.return_value = (
+            b'{"id":"profiles","public":false}'
+        )
+        _urlopen.side_effect = [
+            private_bucket,
+            MagicMock(),
+            MagicMock(),
+        ]
+        image_data = BytesIO()
+        Image.new('RGB', (1, 1), color='pink').save(image_data, format='PNG')
+        image = SimpleUploadedFile(
+            'avatar.png',
+            image_data.getvalue(),
+            content_type='image/png',
+        )
+
+        with self.settings(
+            SUPABASE_MEDIA_ENABLED=True,
+            SUPABASE_URL='https://storage.example',
+            SUPABASE_SERVICE_ROLE_KEY='sb_secret_test',
+            SUPABASE_PROFILE_BUCKET='profiles',
+            DEBUG=False,
+        ):
+            ProfilePictureStorage().save('profiles/avatar.png', image)
+
+        requests = [call.args[0] for call in _urlopen.call_args_list]
+        self.assertEqual(
+            [request.get_method() for request in requests],
+            ['GET', 'PUT', 'POST'],
+        )
+        self.assertEqual(
+            requests[1].full_url,
+            'https://storage.example/storage/v1/bucket/profiles',
+        )
+        self.assertEqual(json.loads(requests[1].data), {'public': True})
 
     @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
     def test_login_code_rejects_incorrect_code(self):
@@ -2027,8 +2119,13 @@ class LokiSpaceNexusTests(TestCase):
 
     def test_demontube_upload_persists_video_file_outside_database(self):
         force_login_verified(self.client, self.user)
+        thumbnail_data = BytesIO()
+        Image.new('RGB', (1, 1), color='purple').save(
+            thumbnail_data,
+            format='PNG',
+        )
         with tempfile.TemporaryDirectory() as media_root:
-            with override_settings(MEDIA_ROOT=media_root):
+            with override_settings(MEDIA_ROOT=media_root, DEBUG=True):
                 response = self.client.post(
                     '/streams/',
                     {
@@ -2041,12 +2138,26 @@ class LokiSpaceNexusTests(TestCase):
                             b'video sample bytes',
                             content_type='video/mp4',
                         ),
+                        'thumbnail': SimpleUploadedFile(
+                            'capture-thumbnail.png',
+                            thumbnail_data.getvalue(),
+                            content_type='image/png',
+                        ),
                     },
                 )
                 self.assertRedirects(response, '/streams/')
 
                 video = DemonVideo.objects.get(title='Uploaded MP4')
                 self.assertEqual(video.video_file.name, 'videos/capture.mp4')
+                self.assertRegex(video.thumbnail.name, r'^thumbnails/[a-f0-9]+\.png$')
+                self.assertTrue(
+                    (Path(media_root) / video.thumbnail.name).is_file()
+                )
+                streams_response = self.client.get('/streams/')
+                home_response = self.client.get('/')
+                self.assertContains(streams_response, video.thumbnail.url)
+                self.assertContains(home_response, video.thumbnail.url)
+                self.assertContains(streams_response, '00:12')
                 self.assertEqual(video.playback_url, video.video_file.url)
                 self.assertEqual(video.download_url, video.video_file.url)
                 with video.video_file.open('rb') as stored_video:
@@ -2069,10 +2180,93 @@ class LokiSpaceNexusTests(TestCase):
         self.assertContains(response, 'data-direct-supabase-upload="true"')
         self.assertContains(response, 'data-upload-endpoint="/media/upload-sign/"')
         self.assertContains(response, 'data-upload-max-bytes="524288000"')
+        self.assertContains(response, 'name="thumbnail"')
+        self.assertContains(response, 'id="videoDurationStatus"')
         self.assertRegex(
             response.content.decode(),
             r'portal/bloodbeat-upload(?:\.[a-f0-9]+)?\.js',
         )
+        self.assertRegex(
+            response.content.decode(),
+            r'portal/video-metadata(?:\.[a-f0-9]+)?\.js',
+        )
+
+    @patch('resources_app.profile_storage.urlopen')
+    def test_video_thumbnail_uses_public_video_bucket(self, _urlopen):
+        image_data = BytesIO()
+        Image.new('RGB', (1, 1), color='orange').save(
+            image_data,
+            format='PNG',
+        )
+        image = SimpleUploadedFile(
+            'thumbnail.png',
+            image_data.getvalue(),
+            content_type='image/png',
+        )
+        _urlopen.return_value = MagicMock()
+
+        with self.settings(
+            SUPABASE_MEDIA_ENABLED=True,
+            SUPABASE_URL='https://storage.example',
+            SUPABASE_SERVICE_ROLE_KEY='sb_secret_test',
+            SUPABASE_VIDEO_BUCKET='videos',
+            DEBUG=False,
+        ):
+            storage = VideoThumbnailStorage()
+            stored_name = storage.save('thumbnails/thumbnail.png', image)
+            public_url = storage.url(stored_name)
+
+        self.assertRegex(stored_name, r'^thumbnails/[a-f0-9]+\.png$')
+        self.assertIn(
+            'https://storage.example/storage/v1/object/public/'
+            'videos/thumbnails/',
+            public_url,
+        )
+        request = _urlopen.call_args.args[0]
+        self.assertEqual(request.get_method(), 'POST')
+        self.assertEqual(request.get_header('Content-type'), 'image/png')
+
+    @patch(
+        'resources_app.profile_storage.urlopen',
+        side_effect=URLError('storage unavailable'),
+    )
+    def test_stream_upload_reports_thumbnail_storage_error(self, _urlopen):
+        force_login_verified(self.client, self.user)
+        image_data = BytesIO()
+        Image.new('RGB', (1, 1), color='cyan').save(
+            image_data,
+            format='PNG',
+        )
+        image = SimpleUploadedFile(
+            'thumbnail.png',
+            image_data.getvalue(),
+            content_type='image/png',
+        )
+
+        with self.settings(
+            SUPABASE_MEDIA_ENABLED=True,
+            SUPABASE_URL='https://storage.example',
+            SUPABASE_SERVICE_ROLE_KEY='sb_secret_test',
+            SUPABASE_VIDEO_BUCKET='videos',
+            DEBUG=False,
+        ):
+            response = self.client.post(
+                '/streams/',
+                {
+                    'title': 'Storage error video',
+                    'category': 'Devlog',
+                    'description': 'A failed thumbnail should not publish.',
+                    'video_url': 'https://example.com/clip.mp4',
+                    'thumbnail': image,
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'could not save this image')
+        self.assertFalse(
+            DemonVideo.objects.filter(title='Storage error video').exists()
+        )
+        _urlopen.assert_called_once()
 
     def test_hellforge_create_detail_and_star_toggle(self):
         force_login_verified(self.client, self.user)

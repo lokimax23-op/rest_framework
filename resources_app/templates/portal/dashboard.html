@@ -12,7 +12,8 @@
     <div class="container dashboard-layout">
         <aside class="profile-card demon-panel is-featured">
             {% if profile.profile_picture and profile.profile_picture.name != 'profiles/default.png' %}
-                <img class="profile-initials avatar-image" src="{{ profile.profile_picture.url }}" alt="{{ profile.user.get_full_name|default:profile.user.username }} profile picture">
+                <img class="profile-initials avatar-image" src="{{ profile.profile_picture.url }}" alt="{{ profile.user.get_full_name|default:profile.user.username }} profile picture" onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+                <span class="profile-initials" hidden>{{ profile.user.first_name|first|upper }}{{ profile.user.last_name|first|upper }}</span>
             {% else %}
                 <span class="profile-initials">{{ profile.user.first_name|first|upper }}{{ profile.user.last_name|first|upper }}</span>
             {% endif %}

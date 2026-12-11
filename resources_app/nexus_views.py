@@ -5,6 +5,8 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
+from django.db import transaction
 from django.db.models import F, Q
 from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -14,11 +16,13 @@ from django.views.decorators.http import require_GET, require_POST
 from .models import (
     AUDIO_UPLOAD_MAX_FILE_BYTES,
     VIDEO_UPLOAD_MAX_FILE_BYTES,
+    VIDEO_THUMBNAIL_MAX_FILE_BYTES,
     DemonVideo,
     GameRepo,
     InfernalTrack,
     PulsePost,
 )
+from .profile_storage import ImageStorageError
 from .supabase_storage import media_upload_sign
 
 
@@ -57,6 +61,14 @@ class DemonVideoForm(forms.ModelForm):
             'If both a file and URL are provided, the uploaded file is used.'
         ),
     )
+    thumbnail = forms.ImageField(
+        required=False,
+        validators=[FileExtensionValidator(['jpg', 'jpeg', 'png', 'webp'])],
+        widget=forms.ClearableFileInput(
+            attrs={'accept': 'image/jpeg,image/png,image/webp'}
+        ),
+        help_text='Optional JPEG, PNG, or WebP thumbnail; maximum size 5 MB.',
+    )
 
     class Meta:
         model = DemonVideo
@@ -65,6 +77,7 @@ class DemonVideoForm(forms.ModelForm):
             'category',
             'duration_label',
             'video_file',
+            'thumbnail',
             'video_url',
             'description',
         )
@@ -75,9 +88,14 @@ class DemonVideoForm(forms.ModelForm):
             'category': forms.TextInput(
                 attrs={'placeholder': 'Devlog, Trailer, Shader Breakdown, Live Jam'}
             ),
-            'duration_label': forms.TextInput(attrs={'placeholder': '08:42'}),
+            'duration_label': forms.TextInput(
+                attrs={
+                    'placeholder': 'Auto-detected from video',
+                    'autocomplete': 'off',
+                }
+            ),
             'video_url': forms.URLInput(
-                attrs={'placeholder': 'Optional YouTube or MP4 URL (leave blank for Hellfire Demo Reel)'}
+                attrs={'placeholder': 'Optional YouTube or direct video URL'}
             ),
             'description': forms.Textarea(
                 attrs={
@@ -92,6 +110,12 @@ class DemonVideoForm(forms.ModelForm):
         if video_file and video_file.size > VIDEO_UPLOAD_MAX_FILE_BYTES:
             raise ValidationError('Video files must be 500 MB or smaller.')
         return video_file
+
+    def clean_thumbnail(self):
+        thumbnail = self.cleaned_data.get('thumbnail')
+        if thumbnail and thumbnail.size > VIDEO_THUMBNAIL_MAX_FILE_BYTES:
+            raise ValidationError('Video thumbnails must be 5 MB or smaller.')
+        return thumbnail
 
 
 class GameRepoForm(forms.ModelForm):
@@ -305,9 +329,14 @@ def streams_hub(request):
         if form.is_valid():
             video = form.save(commit=False)
             video.creator = request.user
-            video.save()
-            messages.success(request, 'Stream published to DemonTube.')
-            return redirect('streams_hub')
+            try:
+                with transaction.atomic():
+                    video.save()
+            except ImageStorageError as error:
+                form.add_error('thumbnail', str(error))
+            else:
+                messages.success(request, 'Stream published to DemonTube.')
+                return redirect('streams_hub')
     else:
         form = DemonVideoForm()
 

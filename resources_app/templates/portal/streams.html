@@ -40,9 +40,12 @@
                     data-category="{{ video.category }}"
                     data-views="{{ video.views_count }}"
                 >
+                    {% if video.thumbnail %}
+                        <img class="video-thumbnail" src="{{ video.thumbnail.url }}" alt="" onerror="this.hidden=true;">
+                    {% endif %}
                     <span class="video-category-badge">{{ video.category }}</span>
                     <div class="video-play-orb" aria-hidden="true">▶</div>
-                    <span class="video-duration">{{ video.duration_label }}</span>
+                    {% if video.duration_label %}<span class="video-duration">{{ video.duration_label }}</span>{% endif %}
                 </div>
                 <h3>{{ video.title }}</h3>
                 <p class="muted-text">{{ video.description|truncatewords:22 }}</p>
@@ -81,6 +84,10 @@
             </div>
             {% endfor %}
             <p id="demonTubeUploadStatus" class="help-text" role="status" aria-live="polite" hidden></p>
+            <p id="videoDurationStatus" class="help-text" role="status" aria-live="polite">
+                Duration is detected automatically from uploaded videos and direct video URLs.
+                YouTube links may need a manual duration.
+            </p>
             <button class="primary-btn" type="submit">Publish Stream</button>
         </form>
         {% endif %}
@@ -89,4 +96,5 @@
 {% if direct_supabase_upload %}
 <script src="{% static 'portal/bloodbeat-upload.js' %}" defer></script>
 {% endif %}
+<script src="{% static 'portal/video-metadata.js' %}" defer></script>
 {% endblock %}

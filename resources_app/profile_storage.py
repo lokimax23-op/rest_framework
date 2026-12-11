@@ -1,3 +1,4 @@
+import json
 import logging
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
@@ -12,28 +13,36 @@ from django.utils.deconstruct import deconstructible
 
 logger = logging.getLogger(__name__)
 
-PROFILE_PICTURE_CONTENT_TYPES = {
+IMAGE_CONTENT_TYPES = {
     'jpg': 'image/jpeg',
     'jpeg': 'image/jpeg',
     'png': 'image/png',
     'webp': 'image/webp',
 }
+MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024
 
 
-class ProfilePictureStorageError(Exception):
+class ImageStorageError(Exception):
     pass
 
 
 @deconstructible
-class ProfilePictureStorage(Storage):
+class SupabaseImageStorage(Storage):
+    bucket_setting = ''
+    object_directory = ''
+    create_public_bucket = False
+
     def _local_storage(self):
         return FileSystemStorage(
             location=settings.MEDIA_ROOT,
             base_url=settings.MEDIA_URL,
         )
 
+    def _bucket(self):
+        return getattr(settings, self.bucket_setting).strip()
+
     def _remote_object_url(self, name):
-        bucket = quote(settings.SUPABASE_PROFILE_BUCKET, safe='')
+        bucket = quote(self._bucket(), safe='')
         path = quote(name, safe='/')
         return (
             f'{settings.SUPABASE_URL}/storage/v1/object/public/'
@@ -50,6 +59,60 @@ class ProfilePictureStorage(Storage):
             headers['Content-Type'] = content_type
         return headers
 
+    def _request(self, method, path, payload=None):
+        data = json.dumps(payload).encode('utf-8') if payload is not None else None
+        request = Request(
+            f'{settings.SUPABASE_URL}/storage/v1/{path}',
+            data=data,
+            headers=self._remote_headers(
+                'application/json' if payload is not None else None
+            ),
+            method=method,
+        )
+        return urlopen(request, timeout=15)
+
+    def _ensure_public_bucket(self):
+        if not self.create_public_bucket:
+            return
+
+        bucket = self._bucket()
+        encoded_bucket = quote(bucket, safe='')
+        try:
+            with self._request('GET', f'bucket/{encoded_bucket}') as response:
+                details = json.loads(response.read().decode('utf-8'))
+        except HTTPError as error:
+            if error.code != 404:
+                raise
+            try:
+                with self._request(
+                    'POST',
+                    'bucket',
+                    {
+                        'id': bucket,
+                        'name': bucket,
+                        'public': True,
+                        'fileSizeLimit': MAX_IMAGE_UPLOAD_BYTES,
+                        'allowedMimeTypes': sorted(set(IMAGE_CONTENT_TYPES.values())),
+                    },
+                ):
+                    return
+            except HTTPError as create_error:
+                if create_error.code != 409:
+                    raise
+                with self._request(
+                    'GET',
+                    f'bucket/{encoded_bucket}',
+                ) as response:
+                    details = json.loads(response.read().decode('utf-8'))
+
+        if isinstance(details, dict) and not details.get('public'):
+            with self._request(
+                'PUT',
+                f'bucket/{encoded_bucket}',
+                {'public': True},
+            ):
+                pass
+
     def exists(self, name):
         if not settings.SUPABASE_MEDIA_ENABLED:
             return self._local_storage().exists(name)
@@ -60,7 +123,7 @@ class ProfilePictureStorage(Storage):
             self._local_storage().delete(name)
             return
 
-        bucket = settings.SUPABASE_PROFILE_BUCKET.strip()
+        bucket = self._bucket()
         endpoint = (
             f'{settings.SUPABASE_URL}/storage/v1/object/'
             f'{quote(bucket, safe="")}/{quote(name, safe="/")}'
@@ -77,42 +140,53 @@ class ProfilePictureStorage(Storage):
             if error.code == 404:
                 return
             logger.warning(
-                'Supabase profile picture deletion failed (HTTP %s).',
+                'Supabase image deletion failed (HTTP %s).',
                 error.code,
             )
-            raise ProfilePictureStorageError(
-                'We could not remove this profile picture.'
-            ) from error
+            raise ImageStorageError('We could not remove this image.') from error
         except (URLError, OSError, ValueError) as error:
             logger.warning(
-                'Supabase profile picture deletion failed (%s).',
+                'Supabase image deletion failed (%s).',
                 type(error).__name__,
             )
-            raise ProfilePictureStorageError(
-                'We could not remove this profile picture.'
+            raise ImageStorageError(
+                'We could not remove this image.'
             ) from error
 
     def _save(self, name, content):
         extension = name.rsplit('.', 1)[-1].lower() if '.' in name else ''
-        content_type = PROFILE_PICTURE_CONTENT_TYPES.get(extension)
+        content_type = IMAGE_CONTENT_TYPES.get(extension)
         if not content_type:
-            raise ProfilePictureStorageError(
-                'Choose a JPEG, PNG, or WebP profile picture.'
+            raise ImageStorageError(
+                'Choose a JPEG, PNG, or WebP image.'
             )
-        object_name = f'profiles/{uuid4().hex}.{extension}'
+        if content.size > MAX_IMAGE_UPLOAD_BYTES:
+            raise ImageStorageError('Images must be 5 MB or smaller.')
+        object_name = f'{self.object_directory}/{uuid4().hex}.{extension}'
 
         if not settings.SUPABASE_MEDIA_ENABLED:
             if not settings.DEBUG:
-                raise ProfilePictureStorageError(
-                    'Profile picture storage is not configured. Please try again later.'
+                raise ImageStorageError(
+                    'Image storage is not configured. Please try again later.'
                 )
             return self._local_storage().save(object_name, content)
 
-        bucket = settings.SUPABASE_PROFILE_BUCKET.strip()
+        bucket = self._bucket()
         if not bucket:
-            raise ProfilePictureStorageError(
-                'Profile picture storage is not configured. Please try again later.'
+            raise ImageStorageError(
+                'Image storage is not configured. Please try again later.'
             )
+        try:
+            self._ensure_public_bucket()
+        except (HTTPError, URLError, OSError, ValueError) as error:
+            logger.warning(
+                'Supabase image bucket setup failed (%s).',
+                type(error).__name__,
+            )
+            raise ImageStorageError(
+                'We could not prepare image storage. Please try again later.'
+            ) from error
+
         endpoint = (
             f'{settings.SUPABASE_URL}/storage/v1/object/'
             f'{quote(bucket, safe="")}/{quote(object_name, safe="/")}'
@@ -128,11 +202,11 @@ class ProfilePictureStorage(Storage):
                 pass
         except (HTTPError, URLError, OSError, ValueError) as error:
             logger.warning(
-                'Supabase profile picture upload failed (%s).',
+                'Supabase image upload failed (%s).',
                 type(error).__name__,
             )
-            raise ProfilePictureStorageError(
-                'We could not save your profile picture. Please try again later.'
+            raise ImageStorageError(
+                'We could not save this image. Please try again later.'
             ) from error
         return object_name
 
@@ -144,14 +218,27 @@ class ProfilePictureStorage(Storage):
                 return File(ContentFile(response.read()), name=name)
         except (HTTPError, URLError, OSError, ValueError) as error:
             logger.warning(
-                'Supabase profile picture read failed (%s).',
+                'Supabase image read failed (%s).',
                 type(error).__name__,
             )
-            raise ProfilePictureStorageError(
-                'We could not load this profile picture.'
+            raise ImageStorageError(
+                'We could not load this image.'
             ) from error
 
     def url(self, name):
         if not settings.SUPABASE_MEDIA_ENABLED:
             return self._local_storage().url(name)
         return self._remote_object_url(name)
+
+
+@deconstructible
+class ProfilePictureStorage(SupabaseImageStorage):
+    bucket_setting = 'SUPABASE_PROFILE_BUCKET'
+    object_directory = 'profiles'
+    create_public_bucket = True
+
+
+@deconstructible
+class VideoThumbnailStorage(SupabaseImageStorage):
+    bucket_setting = 'SUPABASE_VIDEO_BUCKET'
+    object_directory = 'thumbnails'

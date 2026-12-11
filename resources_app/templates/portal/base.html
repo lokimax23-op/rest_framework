@@ -74,7 +74,8 @@
                 {% if user.is_authenticated %}
                     <a class="nav-profile-link" href="{% url 'student_dashboard' %}" aria-label="Open your profile">
                         {% if user.profile.profile_picture and user.profile.profile_picture.name != 'profiles/default.png' %}
-                            <img class="nav-profile-avatar" src="{{ user.profile.profile_picture.url }}" alt="">
+                            <img class="nav-profile-avatar" src="{{ user.profile.profile_picture.url }}" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+                            <span class="nav-profile-avatar nav-profile-initials" hidden>{{ user.first_name|first|upper|default:user.username|first|upper }}</span>
                         {% else %}
                             <span class="nav-profile-avatar nav-profile-initials">{{ user.first_name|first|upper|default:user.username|first|upper }}</span>
                         {% endif %}

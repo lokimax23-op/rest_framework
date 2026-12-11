@@ -6,7 +6,7 @@ from django.db import models
 from django.db.models import Q
 from django.urls import reverse
 
-from .profile_storage import ProfilePictureStorage
+from .profile_storage import ProfilePictureStorage, VideoThumbnailStorage
 
 
 ASSIGNMENT_ATTACHMENT_MAX_FILE_BYTES = 4 * 1024 * 1024
@@ -14,6 +14,7 @@ ASSIGNMENT_ATTACHMENT_MAX_FILES = 5
 ASSIGNMENT_ATTACHMENT_MAX_TOTAL_BYTES = 4 * 1024 * 1024
 AUDIO_UPLOAD_MAX_FILE_BYTES = 50 * 1024 * 1024
 PROFILE_PICTURE_MAX_FILE_BYTES = 5 * 1024 * 1024
+VIDEO_THUMBNAIL_MAX_FILE_BYTES = 5 * 1024 * 1024
 VIDEO_UPLOAD_MAX_FILE_BYTES = 500 * 1024 * 1024
 
 
@@ -452,12 +453,17 @@ class DemonVideo(models.Model):
     title = models.CharField(max_length=180)
     description = models.TextField()
     category = models.CharField(max_length=40, default='Devlog')
-    duration_label = models.CharField(max_length=16, default='08:42')
+    duration_label = models.CharField(max_length=16, blank=True, default='')
     views_count = models.PositiveIntegerField(default=0)
     video_file = models.FileField(
         upload_to='videos/',
         blank=True,
         validators=[FileExtensionValidator(['mp4', 'webm', 'ogv'])],
+    )
+    thumbnail = models.ImageField(
+        upload_to='thumbnails/',
+        blank=True,
+        storage=VideoThumbnailStorage(),
     )
     video_url = models.URLField(blank=True)
     accent_color = models.CharField(max_length=16, default='#ff1e42')

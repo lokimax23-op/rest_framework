@@ -97,7 +97,8 @@
                 <div class="pulse-head">
                     <div class="author-chip">
                         {% if post.author.profile.profile_picture and post.author.profile.profile_picture.name != 'profiles/default.png' %}
-                            <img class="demon-avatar avatar-image" src="{{ post.author.profile.profile_picture.url }}" alt="">
+                            <img class="demon-avatar avatar-image" src="{{ post.author.profile.profile_picture.url }}" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+                            <span class="demon-avatar" hidden>{{ post.author.username|first|upper }}</span>
                         {% else %}
                             <span class="demon-avatar">{{ post.author.username|first|upper }}</span>
                         {% endif %}
@@ -164,9 +165,12 @@
                     data-category="{{ video.category }}"
                     data-views="{{ video.views_count }}"
                 >
+                    {% if video.thumbnail %}
+                        <img class="video-thumbnail" src="{{ video.thumbnail.url }}" alt="" onerror="this.hidden=true;">
+                    {% endif %}
                     <span class="video-category-badge">{{ video.category }}</span>
                     <div class="video-play-orb" aria-hidden="true">▶</div>
-                    <span class="video-duration">{{ video.duration_label }}</span>
+                    {% if video.duration_label %}<span class="video-duration">{{ video.duration_label }}</span>{% endif %}
                 </div>
                 <h3>{{ video.title }}</h3>
                 <p class="muted-text">{{ video.description|truncatewords:18 }}</p>
