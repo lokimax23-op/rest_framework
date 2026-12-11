@@ -193,7 +193,7 @@ class StudentPortalTests(TestCase):
         self.assertContains(signed_in_response, 'name="profile_picture"')
         self.assertContains(signed_in_response, 'name="return_to" value="settings"')
 
-    def test_profile_pictures_are_not_shown_on_home_or_pulse(self):
+    def test_profile_pictures_are_public_on_home_and_pulse(self):
         PulsePost.objects.create(
             author=self.user,
             content='Show this author avatar.',
@@ -208,11 +208,15 @@ class StudentPortalTests(TestCase):
             SUPABASE_SERVICE_ROLE_KEY='sb_secret_test',
             SUPABASE_PROFILE_BUCKET='profiles',
         ):
+            expected_url = (
+                'https://storage.example/storage/v1/object/public/'
+                'profiles/profiles/test-avatar.png'
+            )
             home_response = self.client.get('/')
             pulse_response = self.client.get('/pulse/')
 
-        self.assertNotContains(home_response, 'test-avatar.png')
-        self.assertNotContains(pulse_response, 'test-avatar.png')
+        self.assertContains(home_response, expected_url)
+        self.assertContains(pulse_response, expected_url)
         self.assertNotContains(home_response, 'Ada Okafor')
         self.assertNotContains(pulse_response, 'Ada Okafor')
         self.assertContains(home_response, '@student')
@@ -744,55 +748,6 @@ class StudentPortalTests(TestCase):
                 response = self.client.get('/dashboard/')
                 self.assertContains(response, self.profile.profile_picture.name)
 
-    def test_profile_picture_route_requires_the_account_owner(self):
-        image_data = BytesIO()
-        Image.new('RGB', (1, 1), color='blue').save(image_data, format='PNG')
-        image = SimpleUploadedFile(
-            'avatar.png',
-            image_data.getvalue(),
-            content_type='image/png',
-        )
-        force_login_verified(self.client, self.user)
-
-        with tempfile.TemporaryDirectory() as media_root:
-            with self.settings(
-                SUPABASE_MEDIA_ENABLED=False,
-                DEBUG=True,
-                MEDIA_ROOT=media_root,
-            ):
-                self.client.post(
-                    '/dashboard/profile-picture/',
-                    {'profile_picture': image},
-                )
-                self.profile.refresh_from_db()
-                picture_url = self.profile.profile_picture.url
-
-                owner_response = self.client.get(picture_url)
-                self.assertEqual(owner_response.status_code, 200)
-                self.assertEqual(owner_response['Content-Type'], 'image/png')
-                self.assertEqual(
-                    owner_response['Cache-Control'],
-                    'private, no-store',
-                )
-                owner_response.close()
-
-                self.client.logout()
-                anonymous_response = self.client.get(picture_url)
-                self.assertEqual(anonymous_response.status_code, 302)
-
-                other_user = get_user_model().objects.create_user(
-                    username='otherstudent',
-                    password='CoursePass!882',
-                )
-                StudentProfile.objects.create(
-                    user=other_user,
-                    phone='08076543210',
-                    gender=StudentProfile.Gender.NON_BINARY,
-                )
-                force_login_verified(self.client, other_user)
-                other_response = self.client.get(picture_url)
-                self.assertEqual(other_response.status_code, 404)
-
     def test_profile_picture_upload_can_return_to_settings(self):
         image_data = BytesIO()
         Image.new('RGB', (1, 1), color='blue').save(image_data, format='PNG')
@@ -858,7 +813,7 @@ class StudentPortalTests(TestCase):
         _urlopen.assert_called_once()
 
     @patch('resources_app.profile_storage.urlopen')
-    def test_profile_picture_creates_private_bucket_and_uses_owner_url(
+    def test_profile_picture_creates_public_bucket_and_uses_public_url(
         self,
         _urlopen,
     ):
@@ -890,11 +845,14 @@ class StudentPortalTests(TestCase):
             DEBUG=False,
         ):
             stored_name = storage.save('profiles/avatar.png', image)
-            owner_url = storage.url(stored_name)
+            public_url = storage.url(stored_name)
 
         self.assertTrue(stored_name.startswith('profiles/'))
-        self.assertIn('/profile-picture/', owner_url)
-        self.assertIn(stored_name, owner_url)
+        self.assertIn(
+            '/storage/v1/object/public/profiles/',
+            public_url,
+        )
+        self.assertIn(stored_name, public_url)
         self.assertEqual(_urlopen.call_count, 3)
         create_request = _urlopen.call_args_list[1].args[0]
         self.assertEqual(create_request.get_method(), 'POST')
@@ -904,7 +862,7 @@ class StudentPortalTests(TestCase):
             {
                 'id': 'profiles',
                 'name': 'profiles',
-                'public': False,
+                'public': True,
                 'fileSizeLimit': 5 * 1024 * 1024,
                 'allowedMimeTypes': ['image/jpeg', 'image/png', 'image/webp'],
             },
@@ -914,13 +872,13 @@ class StudentPortalTests(TestCase):
         self.assertEqual(upload_request.get_header('Content-type'), 'image/png')
 
     @patch('resources_app.profile_storage.urlopen')
-    def test_existing_profile_bucket_is_made_private(self, _urlopen):
-        public_bucket = MagicMock()
-        public_bucket.__enter__.return_value.read.return_value = (
-            b'{"id":"profiles","public":true}'
+    def test_existing_profile_bucket_is_made_public(self, _urlopen):
+        private_bucket = MagicMock()
+        private_bucket.__enter__.return_value.read.return_value = (
+            b'{"id":"profiles","public":false}'
         )
         _urlopen.side_effect = [
-            public_bucket,
+            private_bucket,
             MagicMock(),
             MagicMock(),
         ]
@@ -950,10 +908,10 @@ class StudentPortalTests(TestCase):
             requests[1].full_url,
             'https://storage.example/storage/v1/bucket/profiles',
         )
-        self.assertEqual(json.loads(requests[1].data), {'public': False})
+        self.assertEqual(json.loads(requests[1].data), {'public': True})
 
     @patch('resources_app.profile_storage.urlopen')
-    def test_profile_picture_storage_reads_from_private_object_endpoint(
+    def test_profile_picture_storage_reads_from_authenticated_object_endpoint(
         self,
         _urlopen,
     ):

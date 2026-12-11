@@ -1,6 +1,5 @@
 import json
 import logging
-import mimetypes
 import secrets
 import smtplib
 from io import BytesIO
@@ -13,7 +12,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Count, Prefetch, Q
 from django.core.exceptions import PermissionDenied
-from django.http import FileResponse, Http404, HttpResponse, JsonResponse
+from django.http import FileResponse, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.text import get_valid_filename
@@ -294,23 +293,6 @@ def portal_settings(request):
         'portal/settings.html',
         {'profile': profile, 'page_title': 'Settings'},
     )
-
-
-@login_required
-def profile_picture(request, name):
-    profile = get_object_or_404(StudentProfile, user=request.user)
-    if (
-        profile.profile_picture.name != name
-        or name == 'profiles/default.png'
-    ):
-        raise Http404
-
-    picture = profile.profile_picture.open('rb')
-    content_type = mimetypes.guess_type(name)[0] or 'application/octet-stream'
-    response = FileResponse(picture, content_type=content_type)
-    response['Cache-Control'] = 'private, no-store'
-    response['X-Content-Type-Options'] = 'nosniff'
-    return response
 
 
 @login_required

@@ -8,7 +8,6 @@ from uuid import uuid4
 from django.conf import settings
 from django.core.files.base import ContentFile, File
 from django.core.files.storage import FileSystemStorage, Storage
-from django.urls import reverse
 from django.utils.deconstruct import deconstructible
 
 
@@ -248,10 +247,7 @@ class ProfilePictureStorage(SupabaseImageStorage):
     bucket_setting = 'SUPABASE_PROFILE_BUCKET'
     object_directory = 'profiles'
     configure_bucket = True
-    bucket_is_public = False
-
-    def url(self, name):
-        return reverse('profile_picture', kwargs={'name': name})
+    bucket_is_public = True
 
 
 @deconstructible

@@ -40,7 +40,7 @@
                 {% else %}
                     <span class="settings-profile-avatar settings-profile-initials">{{ profile.user.first_name|first|upper|default:profile.user.username|first|upper }}</span>
                 {% endif %}
-                <span class="muted-text">Only you can see this picture; it is not shown on your Home or X-Pulse posts.</span>
+                <span class="muted-text">Your picture appears beside your username on Home and X-Pulse. Anyone with its public image URL can view it.</span>
             </div>
             <form
                 method="post"
