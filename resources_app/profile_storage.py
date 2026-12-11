@@ -8,6 +8,7 @@ from uuid import uuid4
 from django.conf import settings
 from django.core.files.base import ContentFile, File
 from django.core.files.storage import FileSystemStorage, Storage
+from django.urls import reverse
 from django.utils.deconstruct import deconstructible
 
 
@@ -30,7 +31,8 @@ class ImageStorageError(Exception):
 class SupabaseImageStorage(Storage):
     bucket_setting = ''
     object_directory = ''
-    create_public_bucket = False
+    configure_bucket = False
+    bucket_is_public = False
 
     def _local_storage(self):
         return FileSystemStorage(
@@ -71,8 +73,8 @@ class SupabaseImageStorage(Storage):
         )
         return urlopen(request, timeout=15)
 
-    def _ensure_public_bucket(self):
-        if not self.create_public_bucket:
+    def _ensure_bucket(self):
+        if not self.configure_bucket:
             return
 
         bucket = self._bucket()
@@ -90,7 +92,7 @@ class SupabaseImageStorage(Storage):
                     {
                         'id': bucket,
                         'name': bucket,
-                        'public': True,
+                        'public': self.bucket_is_public,
                         'fileSizeLimit': MAX_IMAGE_UPLOAD_BYTES,
                         'allowedMimeTypes': sorted(set(IMAGE_CONTENT_TYPES.values())),
                     },
@@ -105,11 +107,14 @@ class SupabaseImageStorage(Storage):
                 ) as response:
                     details = json.loads(response.read().decode('utf-8'))
 
-        if isinstance(details, dict) and not details.get('public'):
+        if (
+            isinstance(details, dict)
+            and details.get('public', False) != self.bucket_is_public
+        ):
             with self._request(
                 'PUT',
                 f'bucket/{encoded_bucket}',
-                {'public': True},
+                {'public': self.bucket_is_public},
             ):
                 pass
 
@@ -177,7 +182,7 @@ class SupabaseImageStorage(Storage):
                 'Image storage is not configured. Please try again later.'
             )
         try:
-            self._ensure_public_bucket()
+            self._ensure_bucket()
         except (HTTPError, URLError, OSError, ValueError) as error:
             logger.warning(
                 'Supabase image bucket setup failed (%s).',
@@ -214,7 +219,14 @@ class SupabaseImageStorage(Storage):
         if not settings.SUPABASE_MEDIA_ENABLED:
             return self._local_storage().open(name, mode)
         try:
-            with urlopen(self._remote_object_url(name), timeout=15) as response:
+            bucket = quote(self._bucket(), safe='')
+            path = quote(name, safe='/')
+            endpoint = (
+                f'{settings.SUPABASE_URL}/storage/v1/object/'
+                f'{bucket}/{path}'
+            )
+            request = Request(endpoint, headers=self._remote_headers())
+            with urlopen(request, timeout=15) as response:
                 return File(ContentFile(response.read()), name=name)
         except (HTTPError, URLError, OSError, ValueError) as error:
             logger.warning(
@@ -235,7 +247,11 @@ class SupabaseImageStorage(Storage):
 class ProfilePictureStorage(SupabaseImageStorage):
     bucket_setting = 'SUPABASE_PROFILE_BUCKET'
     object_directory = 'profiles'
-    create_public_bucket = True
+    configure_bucket = True
+    bucket_is_public = False
+
+    def url(self, name):
+        return reverse('profile_picture', kwargs={'name': name})
 
 
 @deconstructible

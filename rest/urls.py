@@ -122,6 +122,11 @@ urlpatterns = [
         name='grade_assignment_submission',
     ),
     path('settings/', portal_views.portal_settings, name='settings'),
+    path(
+        'profile-picture/<path:name>/',
+        portal_views.profile_picture,
+        name='profile_picture',
+    ),
     path('dashboard/', portal_views.student_dashboard, name='student_dashboard'),
     path(
         'dashboard/profile-picture/',
