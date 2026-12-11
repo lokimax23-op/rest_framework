@@ -168,7 +168,8 @@ class StudentPortalTests(TestCase):
         self.assertContains(response, 'Active Developer Quests')
         self.assertContains(response, 'LokiSpace')
         self.assertContains(response, '<html lang="en" data-theme="good">', html=False)
-        self.assertContains(response, '>Good Mode</button>', html=False)
+        self.assertNotContains(response, 'class="theme-toggle"')
+        self.assertContains(response, 'href="/settings/"')
         self.assertContains(
             response,
             '<meta property="og:title" content="LokiSpace | Creator, gaming, and learning community">',
@@ -179,6 +180,18 @@ class StudentPortalTests(TestCase):
             '<meta property="og:site_name" content="LokiSpace">',
             html=False,
         )
+
+    def test_settings_page_contains_mode_control_and_profile_upload(self):
+        anonymous_response = self.client.get('/settings/')
+        self.assertEqual(anonymous_response.status_code, 200)
+        self.assertContains(anonymous_response, 'class="theme-toggle settings-theme-toggle"')
+        self.assertContains(anonymous_response, 'Good Mode')
+        self.assertContains(anonymous_response, 'Log in to upload a picture')
+
+        force_login_verified(self.client, self.user)
+        signed_in_response = self.client.get('/settings/')
+        self.assertContains(signed_in_response, 'name="profile_picture"')
+        self.assertContains(signed_in_response, 'name="return_to" value="settings"')
 
     def test_profile_picture_is_used_on_home_and_pulse(self):
         PulsePost.objects.create(
@@ -730,6 +743,28 @@ class StudentPortalTests(TestCase):
                 )
                 response = self.client.get('/dashboard/')
                 self.assertContains(response, self.profile.profile_picture.name)
+
+    def test_profile_picture_upload_can_return_to_settings(self):
+        image_data = BytesIO()
+        Image.new('RGB', (1, 1), color='blue').save(image_data, format='PNG')
+        image = SimpleUploadedFile(
+            'settings-avatar.png',
+            image_data.getvalue(),
+            content_type='image/png',
+        )
+        force_login_verified(self.client, self.user)
+
+        with tempfile.TemporaryDirectory() as media_root:
+            with self.settings(
+                SUPABASE_MEDIA_ENABLED=False,
+                DEBUG=True,
+                MEDIA_ROOT=media_root,
+            ):
+                response = self.client.post(
+                    '/dashboard/profile-picture/',
+                    {'profile_picture': image, 'return_to': 'settings'},
+                )
+                self.assertRedirects(response, '/settings/')
 
     @patch(
         'resources_app.profile_storage.urlopen',
@@ -2071,6 +2106,44 @@ class LokiSpaceNexusTests(TestCase):
         )
         self.assertRedirects(reply_res, '/pulse/')
         self.assertEqual(post.replies.count(), 1)
+
+    def test_streams_show_thumbnail_fallbacks_for_existing_videos(self):
+        youtube_video = DemonVideo.objects.create(
+            creator=self.user,
+            title='YouTube Preview',
+            description='A video without a stored thumbnail.',
+            video_url='https://www.youtube.com/watch?v=abcdefghijk',
+        )
+        direct_video = DemonVideo.objects.create(
+            creator=self.user,
+            title='MP4 Preview',
+            description='A direct video without a stored thumbnail.',
+            video_url='https://cdn.example.com/capture.mp4',
+        )
+
+        page = self.client.get('/streams/')
+
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(
+            page,
+            'https://img.youtube.com/vi/abcdefghijk/hqdefault.jpg',
+        )
+        self.assertContains(page, 'js-video-thumbnail-preview')
+        self.assertContains(page, 'src="https://cdn.example.com/capture.mp4"')
+        home_page = self.client.get('/')
+        self.assertContains(
+            home_page,
+            'https://img.youtube.com/vi/abcdefghijk/hqdefault.jpg',
+        )
+        self.assertContains(home_page, 'js-video-thumbnail-preview')
+        self.assertEqual(youtube_video.thumbnail.name, '')
+        self.assertEqual(direct_video.thumbnail.name, '')
+        self.assertEqual(
+            DemonVideo(
+                video_url='https://youtube.com.example.invalid/watch?v=abcdefghijk'
+            ).youtube_thumbnail_url,
+            '',
+        )
 
     def test_demontube_streams_and_watch_counter(self):
         video = DemonVideo.objects.first()

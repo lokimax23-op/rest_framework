@@ -165,9 +165,7 @@
                     data-category="{{ video.category }}"
                     data-views="{{ video.views_count }}"
                 >
-                    {% if video.thumbnail %}
-                        <img class="video-thumbnail" src="{{ video.thumbnail.url }}" alt="" onerror="this.hidden=true;">
-                    {% endif %}
+                    {% include 'portal/_video_thumbnail.html' %}
                     <span class="video-category-badge">{{ video.category }}</span>
                     <div class="video-play-orb" aria-hidden="true">▶</div>
                     {% if video.duration_label %}<span class="video-duration">{{ video.duration_label }}</span>{% endif %}

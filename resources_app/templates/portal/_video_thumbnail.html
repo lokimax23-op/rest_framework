@@ -1,0 +1,15 @@
+{% if video.thumbnail %}
+    <img class="video-thumbnail" src="{{ video.thumbnail.url }}" alt="" onerror="this.hidden=true;">
+{% elif video.youtube_thumbnail_url %}
+    <img class="video-thumbnail" src="{{ video.youtube_thumbnail_url }}" alt="" onerror="this.hidden=true;">
+{% elif video.playback_url %}
+    <video
+        class="video-thumbnail js-video-thumbnail-preview"
+        src="{{ video.playback_url }}"
+        muted
+        playsinline
+        preload="metadata"
+        aria-hidden="true"
+        onerror="this.hidden=true;"
+    ></video>
+{% endif %}

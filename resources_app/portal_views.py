@@ -284,9 +284,25 @@ def student_dashboard(request):
     )
 
 
+def portal_settings(request):
+    profile = None
+    if request.user.is_authenticated:
+        profile = StudentProfile.objects.filter(user=request.user).first()
+    return render(
+        request,
+        'portal/settings.html',
+        {'profile': profile, 'page_title': 'Settings'},
+    )
+
+
 @login_required
 @require_POST
 def update_profile_picture(request):
+    redirect_name = (
+        'settings'
+        if request.POST.get('return_to') == 'settings'
+        else 'student_dashboard'
+    )
     profile = get_object_or_404(StudentProfile, user=request.user)
     form = ProfilePictureUpdateForm(
         request.POST,
@@ -300,14 +316,14 @@ def update_profile_picture(request):
             form.add_error('profile_picture', str(error))
         else:
             messages.success(request, 'Your profile picture has been updated.')
-            return redirect('student_dashboard')
+            return redirect(redirect_name)
 
     error_message = form.errors.get('profile_picture')
     if error_message:
         messages.error(request, str(error_message[0]))
     else:
         messages.error(request, 'Choose a valid profile picture.')
-    return redirect('student_dashboard')
+    return redirect(redirect_name)
 
 
 @login_required

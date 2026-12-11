@@ -63,10 +63,10 @@
                 <a class="nav-link {% if request.resolver_match.url_name == 'course_catalog' %}is-active{% endif %}" href="{% url 'course_catalog' %}">Guild Quests</a>
                 <a class="nav-link {% if request.resolver_match.url_name == 'instructor_apply' %}is-active{% endif %}" href="{% url 'instructor_apply' %}">Teach with us</a>
                 <a class="nav-link {% if request.resolver_match.url_name == 'subscription_manage' %}is-active{% endif %}" href="{% url 'subscription_manage' %}">Covenant Pro</a>
+                <a class="nav-link {% if request.resolver_match.url_name == 'settings' %}is-active{% endif %}" href="{% url 'settings' %}">Settings</a>
             </nav>
 
             <div class="nav-actions">
-                <button class="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to Bad Mode">Good Mode</button>
                 <button class="cmd-trigger js-open-palette" type="button" title="Summon command palette">
                     <span>Summon</span>
                     <span>Ctrl+K</span>
@@ -181,6 +181,7 @@
                 <a class="palette-item" href="{% url 'beats_hub' %}"><span>BloodBeat OST & Synth Player (Spotify)</span><span>/beats/</span></a>
                 <a class="palette-item" href="{% url 'course_catalog' %}"><span>Guild Quests & Training</span><span>/courses/</span></a>
                 <a class="palette-item" href="{% url 'subscription_manage' %}"><span>Covenant Pro Membership</span><span>/membership/</span></a>
+                <a class="palette-item" href="{% url 'settings' %}"><span>Appearance & Profile Settings</span><span>/settings/</span></a>
             </div>
         </div>
     </div>

@@ -76,6 +76,21 @@ document.addEventListener('DOMContentLoaded', () => {
         setTheme(document.documentElement.dataset.theme === 'bad' ? 'good' : 'bad');
     });
 
+    document.querySelectorAll('video.js-video-thumbnail-preview').forEach((preview) => {
+        const selectPreviewFrame = () => {
+            if (!Number.isFinite(preview.duration) || preview.duration <= 0) return;
+            preview.currentTime = Math.min(1, preview.duration / 2);
+        };
+        preview.addEventListener('loadedmetadata', selectPreviewFrame, { once: true });
+        preview.addEventListener('seeked', () => preview.pause(), { once: true });
+        preview.addEventListener('error', () => {
+            preview.hidden = true;
+        }, { once: true });
+        if (preview.readyState >= HTMLMediaElement.HAVE_METADATA) {
+            selectPreviewFrame();
+        }
+    });
+
     // 1. Mobile Navigation Drawer
     const menuToggle = document.querySelector('.nav-menu-toggle');
     const navWrap = menuToggle?.closest('.nav-wrap');

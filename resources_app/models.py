@@ -497,6 +497,40 @@ class DemonVideo(models.Model):
             return self.video_file.url
         return self.video_url
 
+    @property
+    def youtube_thumbnail_url(self):
+        parts = urlsplit(self.video_url)
+        hostname = (parts.hostname or '').lower()
+        video_id = ''
+
+        if hostname == 'youtu.be':
+            video_id = parts.path.strip('/').split('/', 1)[0]
+        elif hostname in {
+            'youtube.com',
+            'www.youtube.com',
+            'm.youtube.com',
+            'youtube-nocookie.com',
+            'www.youtube-nocookie.com',
+        }:
+            path_parts = [part for part in parts.path.split('/') if part]
+            if parts.path == '/watch':
+                video_id = dict(parse_qsl(parts.query)).get('v', '')
+            elif len(path_parts) == 2 and path_parts[0] in {
+                'embed',
+                'live',
+                'shorts',
+            }:
+                video_id = path_parts[1]
+
+        valid_video_id = len(video_id) == 11 and all(
+            character.isascii()
+            and (character.isalnum() or character in '_-')
+            for character in video_id
+        )
+        if not valid_video_id:
+            return ''
+        return f'https://img.youtube.com/vi/{video_id}/hqdefault.jpg'
+
 
 class GameRepo(models.Model):
     owner = models.ForeignKey(

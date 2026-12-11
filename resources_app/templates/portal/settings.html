@@ -1,0 +1,76 @@
+{% extends 'portal/base.html' %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<section class="page-banner">
+    <div class="container">
+        <p class="eyebrow">LokiSpace Settings</p>
+        <h1 class="glitch-title" data-text="Make this space yours">Make this space yours</h1>
+        <p class="subtitle">Choose the look you want and manage your profile picture.</p>
+    </div>
+</section>
+<section class="section">
+    <div class="container settings-grid">
+        <article class="demon-panel settings-card">
+            <p class="eyebrow">Appearance</p>
+            <h2>Choose your mode</h2>
+            <p class="muted-text">
+                Good Mode is the default. Your choice is saved in this browser
+                and follows you across LokiSpace.
+            </p>
+            <button
+                class="theme-toggle settings-theme-toggle"
+                type="button"
+                aria-pressed="false"
+                aria-label="Switch to Bad Mode"
+            >Good Mode</button>
+        </article>
+        {% if user.is_authenticated and profile %}
+        <article class="demon-panel settings-card">
+            <p class="eyebrow">Profile</p>
+            <h2>Profile picture</h2>
+            <div class="settings-profile-preview">
+                {% if profile.profile_picture and profile.profile_picture.name != 'profiles/default.png' %}
+                    <img
+                        class="settings-profile-avatar"
+                        src="{{ profile.profile_picture.url }}"
+                        alt="{{ profile.user.get_full_name|default:profile.user.username }} profile picture"
+                        onerror="this.hidden=true;this.nextElementSibling.hidden=false;"
+                    >
+                    <span class="settings-profile-avatar settings-profile-initials" hidden>{{ profile.user.first_name|first|upper|default:profile.user.username|first|upper }}</span>
+                {% else %}
+                    <span class="settings-profile-avatar settings-profile-initials">{{ profile.user.first_name|first|upper|default:profile.user.username|first|upper }}</span>
+                {% endif %}
+                <span class="muted-text">This picture appears beside your posts and in your profile.</span>
+            </div>
+            <form
+                method="post"
+                action="{% url 'update_profile_picture' %}"
+                enctype="multipart/form-data"
+                class="portal-form"
+            >
+                {% csrf_token %}
+                <input type="hidden" name="return_to" value="settings">
+                <label class="form-field">
+                    <span>Upload a profile picture</span>
+                    <input
+                        type="file"
+                        name="profile_picture"
+                        accept="image/jpeg,image/png,image/webp"
+                        required
+                    >
+                    <small class="help-text">JPEG, PNG, or WebP; maximum size 5 MB.</small>
+                </label>
+                <button class="primary-btn" type="submit">Save picture</button>
+            </form>
+        </article>
+        {% elif not user.is_authenticated %}
+        <article class="demon-panel settings-card">
+            <p class="eyebrow">Profile</p>
+            <h2>Profile picture</h2>
+            <p class="muted-text">Log in to upload a picture that appears beside your posts.</p>
+            <a class="primary-btn" href="{% url 'login' %}">Log in</a>
+        </article>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
