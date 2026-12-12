@@ -190,7 +190,10 @@ class StudentPortalTests(TestCase):
         self.assertEqual(anonymous_response.status_code, 200)
         self.assertContains(anonymous_response, 'class="theme-toggle settings-theme-toggle"')
         self.assertContains(anonymous_response, 'Current mode: Silver')
-        for theme_name in ('Silver', 'Red', 'Korn', 'Knot', 'Hate', 'Blood', 'Nino'):
+        for theme_name in (
+            'Silver', 'Red', 'Korn', 'Knot', 'Hate', 'Blood', 'Nino',
+            'Good Mode', 'Bad Mode', 'Mosh Mode',
+        ):
             self.assertContains(anonymous_response, theme_name)
         self.assertContains(anonymous_response, 'Log in to upload a picture')
 

@@ -18,14 +18,14 @@
     <script>
         try {
             const savedTheme = localStorage.getItem('lokispace-theme');
-            const legacyThemes = {
-                good: 'silver',
-                bad: 'red',
-                mosh: 'korn',
-            };
-            const activeTheme = legacyThemes[savedTheme] || savedTheme;
-            if (['silver', 'red', 'korn', 'knot', 'hate', 'blood', 'nino'].includes(activeTheme)) {
-                document.documentElement.dataset.theme = activeTheme;
+            const availableThemes = [
+                'silver', 'red', 'korn', 'knot', 'hate', 'blood', 'nino',
+                'good', 'bad', 'mosh',
+            ];
+            const horrorThemes = ['silver', 'red', 'korn', 'knot', 'hate', 'blood', 'nino'];
+            if (availableThemes.includes(savedTheme)) {
+                document.documentElement.dataset.theme = savedTheme;
+                document.documentElement.classList.toggle('horror-theme', horrorThemes.includes(savedTheme));
             }
         } catch (error) {
             console.warn('LokiSpace could not read the saved appearance setting.', error);
