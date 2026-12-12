@@ -169,7 +169,7 @@ class StudentPortalTests(TestCase):
         self.assertContains(response, 'LokiSpace')
         self.assertContains(
             response,
-            '<html lang="en" class="horror-theme" data-theme="silver">',
+            '<html lang="en" data-theme="good">',
             html=False,
         )
         self.assertNotContains(response, 'class="theme-toggle"')
@@ -189,7 +189,7 @@ class StudentPortalTests(TestCase):
         anonymous_response = self.client.get('/settings/')
         self.assertEqual(anonymous_response.status_code, 200)
         self.assertContains(anonymous_response, 'class="theme-toggle settings-theme-toggle"')
-        self.assertContains(anonymous_response, 'Current mode: Silver')
+        self.assertContains(anonymous_response, 'Current mode: Good Mode')
         for theme_name in (
             'Silver', 'Red', 'Korn', 'Knot', 'Hate', 'Blood', 'Nino',
             'Good Mode', 'Bad Mode', 'Mosh Mode',

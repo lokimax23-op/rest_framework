@@ -14,14 +14,15 @@
             <p class="eyebrow">Appearance</p>
             <h2>Choose your mode</h2>
             <p class="muted-text">
-                Choose from Silver, Red, Korn, Knot, Hate, Blood, Nino, Good Mode,
-                Bad Mode, and Mosh Mode. Your selection is saved in this browser.
+                Good Mode is the default. Choose from Good Mode, Bad Mode, Mosh Mode,
+                Silver, Red, Korn, Knot, Hate, Blood, and Nino. Your selection is
+                saved in this browser.
             </p>
             <button
                 class="theme-toggle settings-theme-toggle"
                 type="button"
-                aria-label="Current mode: Silver. Switch to Red"
-            >Silver</button>
+                aria-label="Current mode: Good Mode. Switch to Bad Mode"
+            >Good Mode</button>
         </article>
         {% if user.is_authenticated and profile %}
         <article class="demon-panel settings-card">

@@ -3,7 +3,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
     const themeToggle = document.querySelector('.theme-toggle');
-    const themes = ['silver', 'red', 'korn', 'knot', 'hate', 'blood', 'nino', 'good', 'bad', 'mosh'];
+    const themes = ['good', 'bad', 'mosh', 'silver', 'red', 'korn', 'knot', 'hate', 'blood', 'nino'];
     const themeLabels = {
         silver: 'Silver',
         red: 'Red',
@@ -58,7 +58,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const setTheme = (theme) => {
-        const activeTheme = themes.includes(theme) ? theme : 'silver';
+        const activeTheme = themes.includes(theme) ? theme : 'good';
         const currentIndex = themes.indexOf(activeTheme);
         const nextTheme = themes[(currentIndex + 1) % themes.length];
         document.documentElement.dataset.theme = activeTheme;
