@@ -3,11 +3,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
     const themeToggle = document.querySelector('.theme-toggle');
-    const themes = ['good', 'bad', 'mosh'];
+    const themes = ['silver', 'red', 'korn', 'knot', 'hate', 'blood', 'nino'];
     const themeLabels = {
-        good: 'Good Mode',
-        bad: 'Bad Mode',
-        mosh: 'Mosh Mode',
+        silver: 'Silver',
+        red: 'Red',
+        korn: 'Korn',
+        knot: 'Knot',
+        hate: 'Hate',
+        blood: 'Blood',
+        nino: 'Nino',
     };
     const brandNames = [
         { pattern: /\b(?:HellForge|DevForge)\b/gi, good: 'DevForge', bad: 'HellForge' },
@@ -15,7 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
         { pattern: /\b(?:BloodBeat|LokiBeat)\b/gi, good: 'LokiBeat', bad: 'BloodBeat' },
     ];
     const applyThemeBrandNames = (theme) => {
-        const labelSet = theme === 'bad' ? 'bad' : 'good';
+        const labelSet = theme === 'red' ? 'bad' : 'good';
         const replaceNames = (value) => brandNames.reduce(
             (text, brand) => text.replace(brand.pattern, brand[labelSet]),
             value
@@ -51,7 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const setTheme = (theme) => {
-        const activeTheme = themes.includes(theme) ? theme : 'good';
+        const activeTheme = themes.includes(theme) ? theme : 'silver';
         const currentIndex = themes.indexOf(activeTheme);
         const nextTheme = themes[(currentIndex + 1) % themes.length];
         document.documentElement.dataset.theme = activeTheme;

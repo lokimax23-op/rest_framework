@@ -1,6 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en" data-theme="good">
+<html lang="en" class="horror-theme" data-theme="silver">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -18,8 +18,14 @@
     <script>
         try {
             const savedTheme = localStorage.getItem('lokispace-theme');
-            if (['bad', 'mosh'].includes(savedTheme)) {
-                document.documentElement.dataset.theme = savedTheme;
+            const legacyThemes = {
+                good: 'silver',
+                bad: 'red',
+                mosh: 'korn',
+            };
+            const activeTheme = legacyThemes[savedTheme] || savedTheme;
+            if (['silver', 'red', 'korn', 'knot', 'hate', 'blood', 'nino'].includes(activeTheme)) {
+                document.documentElement.dataset.theme = activeTheme;
             }
         } catch (error) {
             console.warn('LokiSpace could not read the saved appearance setting.', error);

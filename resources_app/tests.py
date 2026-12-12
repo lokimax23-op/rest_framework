@@ -167,7 +167,11 @@ class StudentPortalTests(TestCase):
         self.assertContains(response, 'Python Foundations')
         self.assertContains(response, 'Active Developer Quests')
         self.assertContains(response, 'LokiSpace')
-        self.assertContains(response, '<html lang="en" data-theme="good">', html=False)
+        self.assertContains(
+            response,
+            '<html lang="en" class="horror-theme" data-theme="silver">',
+            html=False,
+        )
         self.assertNotContains(response, 'class="theme-toggle"')
         self.assertContains(response, 'href="/settings/"')
         self.assertContains(
@@ -185,9 +189,9 @@ class StudentPortalTests(TestCase):
         anonymous_response = self.client.get('/settings/')
         self.assertEqual(anonymous_response.status_code, 200)
         self.assertContains(anonymous_response, 'class="theme-toggle settings-theme-toggle"')
-        self.assertContains(anonymous_response, 'Good Mode')
-        self.assertContains(anonymous_response, 'Mosh')
-        self.assertContains(anonymous_response, 'Current mode: Good Mode')
+        self.assertContains(anonymous_response, 'Current mode: Silver')
+        for theme_name in ('Silver', 'Red', 'Korn', 'Knot', 'Hate', 'Blood', 'Nino'):
+            self.assertContains(anonymous_response, theme_name)
         self.assertContains(anonymous_response, 'Log in to upload a picture')
 
         force_login_verified(self.client, self.user)

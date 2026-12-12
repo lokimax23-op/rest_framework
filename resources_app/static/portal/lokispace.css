@@ -2223,133 +2223,198 @@ html[data-theme='bad'] {
     color-scheme: dark;
 }
 
-html[data-theme='mosh'] {
+html.horror-theme {
     color-scheme: dark;
-    --void: #080808;
-    --abyss: #101010;
-    --obsidian: #151515;
-    --obsidian-elevated: #202020;
-    --crimson: #e11d2e;
-    --crimson-deep: #8f101b;
-    --ember: #ff6a3d;
-    --violet: #73212a;
-    --cyan-rune: #b7b7b7;
+    --void: #08090b;
+    --abyss: #101215;
+    --obsidian: #15191d;
+    --obsidian-elevated: #20262b;
+    --accent-rgb: 184, 195, 205;
+    --crimson: #b8c3cd;
+    --crimson-deep: #71808b;
+    --ember: #eef2f5;
+    --violet: #8797a3;
+    --cyan-rune: #d7dfe5;
     --bone: #f2f0ec;
-    --ash: #c1bdb7;
-    --ash-dim: #918b84;
-    --border-hell: rgba(225, 29, 46, 0.48);
+    --ash: #c1c6ca;
+    --ash-dim: #8e969c;
+    --border-hell: rgba(var(--accent-rgb), 0.48);
     --border-subtle: rgba(255, 255, 255, 0.14);
-    --glow-crimson: 0 0 24px rgba(225, 29, 46, 0.24);
-    --glow-violet: 0 0 20px rgba(115, 33, 42, 0.18);
+    --glow-crimson: 0 0 24px rgba(var(--accent-rgb), 0.2);
+    --glow-violet: 0 0 20px rgba(var(--accent-rgb), 0.12);
     --font-display: Impact, 'Arial Narrow', sans-serif;
 }
 
-html[data-theme='mosh'] body.lokispace-body {
+html.horror-theme body.lokispace-body {
     background:
-        radial-gradient(ellipse at 50% 0%, rgba(128, 16, 27, 0.28), transparent 55%),
-        linear-gradient(145deg, #090909, #111 52%, #080808);
+        radial-gradient(ellipse at 50% 0%, rgba(var(--accent-rgb), 0.2), transparent 55%),
+        linear-gradient(145deg, var(--void), var(--abyss) 52%, #080808);
 }
 
-html[data-theme='mosh'] body.lokispace-body::before {
+html.horror-theme body.lokispace-body::before {
     background-image:
-        linear-gradient(rgba(225, 29, 46, 0.055) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(225, 29, 46, 0.055) 1px, transparent 1px);
+        linear-gradient(rgba(var(--accent-rgb), 0.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(var(--accent-rgb), 0.055) 1px, transparent 1px);
     background-size: 34px 34px;
     mask-image: radial-gradient(ellipse at 50% 35%, #000 28%, transparent 88%);
 }
 
-html[data-theme='mosh'] body.lokispace-body::after {
+html.horror-theme body.lokispace-body::after {
     background: repeating-linear-gradient(
         0deg,
         transparent 0,
         transparent 3px,
         rgba(255, 255, 255, 0.035) 4px
     );
-    opacity: 0.72;
+    opacity: 0.58;
 }
 
-html[data-theme='mosh'] .site-header.loki-navbar {
+html.horror-theme .site-header.loki-navbar {
     background: rgba(8, 8, 8, 0.94);
-    border-bottom: 2px solid var(--crimson-deep);
+    border-bottom: 2px solid var(--crimson);
 }
 
-html[data-theme='mosh'] .brand-text,
-html[data-theme='mosh'] .glitch-title {
-    background-image: linear-gradient(100deg, #f3f0ed 0%, #e11d2e 54%, #8f101b 100%);
+html.horror-theme .brand-text,
+html.horror-theme .glitch-title {
+    background-image: linear-gradient(100deg, #f3f0ed 0%, var(--crimson) 54%, var(--ember) 100%);
 }
 
-html[data-theme='mosh'] .brand-sigil {
+html[data-theme='silver'] {
+    --accent-rgb: 184, 195, 205;
+    --crimson: #b8c3cd;
+    --crimson-deep: #71808b;
+    --ember: #eef2f5;
+    --violet: #8797a3;
+    --cyan-rune: #d7dfe5;
+}
+
+html[data-theme='red'] {
+    --accent-rgb: 228, 35, 54;
+    --crimson: #e42336;
+    --crimson-deep: #8d101e;
+    --ember: #ff7867;
+    --violet: #75202a;
+    --cyan-rune: #e2a2a3;
+}
+
+html[data-theme='korn'] {
+    --accent-rgb: 163, 94, 224;
+    --crimson: #a35ee0;
+    --crimson-deep: #572a83;
+    --ember: #cfb3ed;
+    --violet: #7542a5;
+    --cyan-rune: #c5b0de;
+}
+
+html[data-theme='knot'] {
+    --accent-rgb: 150, 161, 169;
+    --crimson: #96a1a9;
+    --crimson-deep: #525c63;
+    --ember: #c86a3f;
+    --violet: #58656d;
+    --cyan-rune: #d6dcdf;
+}
+
+html[data-theme='hate'] {
+    --accent-rgb: 190, 197, 73;
+    --crimson: #bec549;
+    --crimson-deep: #697021;
+    --ember: #e8df9b;
+    --violet: #77752f;
+    --cyan-rune: #e1e6a3;
+}
+
+html[data-theme='blood'] {
+    --accent-rgb: 176, 21, 43;
+    --crimson: #b0152b;
+    --crimson-deep: #5e0b19;
+    --ember: #ed4e54;
+    --violet: #681226;
+    --cyan-rune: #d78a8c;
+}
+
+html[data-theme='nino'] {
+    --accent-rgb: 203, 102, 54;
+    --crimson: #cb6636;
+    --crimson-deep: #77371f;
+    --ember: #edb16f;
+    --violet: #80543c;
+    --cyan-rune: #d8c0a3;
+}
+
+html.horror-theme .brand-sigil {
     border-radius: 4px;
-    background: linear-gradient(135deg, #1d1d1d, #390d12);
+    background: linear-gradient(135deg, var(--obsidian-elevated), var(--void));
     border-color: var(--crimson);
 }
 
-html[data-theme='mosh'] .demon-panel,
-html[data-theme='mosh'] .stat-box,
-html[data-theme='mosh'] .profile-card,
-html[data-theme='mosh'] .subscription-plan,
-html[data-theme='mosh'] .subscription-action,
-html[data-theme='mosh'] .assignment-panel,
-html[data-theme='mosh'] .empty-state,
-html[data-theme='mosh'] .course-card,
-html[data-theme='mosh'] .resource-item,
-html[data-theme='mosh'] .auth-card,
-html[data-theme='mosh'] .loki-modal-card {
+html.horror-theme .demon-panel,
+html.horror-theme .stat-box,
+html.horror-theme .profile-card,
+html.horror-theme .subscription-plan,
+html.horror-theme .subscription-action,
+html.horror-theme .assignment-panel,
+html.horror-theme .empty-state,
+html.horror-theme .course-card,
+html.horror-theme .resource-item,
+html.horror-theme .auth-card,
+html.horror-theme .loki-modal-card {
+    color: var(--bone);
     background: linear-gradient(150deg, rgba(31, 31, 31, 0.98), rgba(13, 13, 13, 0.98));
-    border-color: rgba(225, 29, 46, 0.35);
+    border-color: rgba(var(--accent-rgb), 0.35);
     box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), inset 0 1px rgba(255, 255, 255, 0.045);
 }
 
-html[data-theme='mosh'] .demon-panel::before {
+html.horror-theme .demon-panel::before {
     background: conic-gradient(
         from var(--sigil-angle),
         transparent 0deg,
-        rgba(225, 29, 46, 0.72) 55deg,
+        rgba(var(--accent-rgb), 0.72) 55deg,
         rgba(183, 183, 183, 0.32) 110deg,
         transparent 210deg
     );
 }
 
-html[data-theme='mosh'] .nav-link:hover,
-html[data-theme='mosh'] .nav-link.is-active,
-html[data-theme='mosh'] .tag-chip,
-html[data-theme='mosh'] .nav-pill-tag,
-html[data-theme='mosh'] .stat-badge,
-html[data-theme='mosh'] .course-tag,
-html[data-theme='mosh'] .resource-category,
-html[data-theme='mosh'] .badge {
+html.horror-theme .nav-link:hover,
+html.horror-theme .nav-link.is-active,
+html.horror-theme .tag-chip,
+html.horror-theme .nav-pill-tag,
+html.horror-theme .stat-badge,
+html.horror-theme .course-tag,
+html.horror-theme .resource-category,
+html.horror-theme .badge {
     color: #fff;
-    background: rgba(143, 16, 27, 0.28);
-    border-color: rgba(225, 29, 46, 0.48);
+    background: rgba(var(--accent-rgb), 0.18);
+    border-color: rgba(var(--accent-rgb), 0.48);
 }
 
-html[data-theme='mosh'] .theme-toggle,
-html[data-theme='mosh'] .cmd-trigger,
-html[data-theme='mosh'] .ghost-btn,
-html[data-theme='mosh'] .text-button,
-html[data-theme='mosh'] .action-chip-btn,
-html[data-theme='mosh'] .deck-btn {
+html.horror-theme .theme-toggle,
+html.horror-theme .cmd-trigger,
+html.horror-theme .ghost-btn,
+html.horror-theme .text-button,
+html.horror-theme .action-chip-btn,
+html.horror-theme .deck-btn {
     color: #f2f0ec;
     background: #1b1b1b;
-    border-color: rgba(225, 29, 46, 0.42);
+    border-color: rgba(var(--accent-rgb), 0.42);
 }
 
-html[data-theme='mosh'] a,
-html[data-theme='mosh'] .eyebrow,
-html[data-theme='mosh'] .text-link,
-html[data-theme='mosh'] .stat-number,
-html[data-theme='mosh'] .subscription-price {
-    color: #ff5964;
+html.horror-theme a,
+html.horror-theme .eyebrow,
+html.horror-theme .text-link,
+html.horror-theme .stat-number,
+html.horror-theme .subscription-price {
+    color: var(--crimson);
 }
 
-html[data-theme='mosh'] a:hover {
-    color: #ff9a87;
+html.horror-theme a:hover {
+    color: var(--ember);
 }
 
-html[data-theme='mosh'] input,
-html[data-theme='mosh'] select,
-html[data-theme='mosh'] textarea,
-html[data-theme='mosh'] #commandPaletteInput {
+html.horror-theme input,
+html.horror-theme select,
+html.horror-theme textarea,
+html.horror-theme #commandPaletteInput {
     color-scheme: dark;
 }
 
