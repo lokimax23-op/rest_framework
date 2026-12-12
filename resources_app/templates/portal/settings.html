@@ -14,14 +14,13 @@
             <p class="eyebrow">Appearance</p>
             <h2>Choose your mode</h2>
             <p class="muted-text">
-                Good Mode is the default. Your choice is saved in this browser
-                and follows you across LokiSpace.
+                Good Mode is the default. Cycle through Good, Bad, and Mosh
+                Mode; your choice is saved in this browser.
             </p>
             <button
                 class="theme-toggle settings-theme-toggle"
                 type="button"
-                aria-pressed="false"
-                aria-label="Switch to Bad Mode"
+                aria-label="Current mode: Good Mode. Switch to Bad Mode"
             >Good Mode</button>
         </article>
         {% if user.is_authenticated and profile %}

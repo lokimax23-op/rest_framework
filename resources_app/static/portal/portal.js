@@ -3,22 +3,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
     const themeToggle = document.querySelector('.theme-toggle');
-    const themeBrandNames = {
-        good: [
-            ['HellForge', 'DevForge'],
-            ['DemonTube', 'Noxis'],
-            ['BloodBeat', 'LokiBeat'],
-        ],
-        bad: [
-            ['DevForge', 'HellForge'],
-            ['Noxis', 'DemonTube'],
-            ['LokiBeat', 'BloodBeat'],
-        ],
+    const themes = ['good', 'bad', 'mosh'];
+    const themeLabels = {
+        good: 'Good Mode',
+        bad: 'Bad Mode',
+        mosh: 'Mosh Mode',
     };
+    const brandNames = [
+        { pattern: /\b(?:HellForge|DevForge)\b/gi, good: 'DevForge', bad: 'HellForge' },
+        { pattern: /\b(?:DemonTube|Noxis)\b/gi, good: 'Noxis', bad: 'DemonTube' },
+        { pattern: /\b(?:BloodBeat|LokiBeat)\b/gi, good: 'LokiBeat', bad: 'BloodBeat' },
+    ];
     const applyThemeBrandNames = (theme) => {
-        const replacements = themeBrandNames[theme];
-        const replaceNames = (value) => replacements.reduce(
-            (text, [from, to]) => text.replace(new RegExp(`\\b${from}\\b`, 'gi'), to),
+        const labelSet = theme === 'bad' ? 'bad' : 'good';
+        const replaceNames = (value) => brandNames.reduce(
+            (text, brand) => text.replace(brand.pattern, brand[labelSet]),
             value
         );
         const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -52,20 +51,20 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const setTheme = (theme) => {
-        const isBadMode = theme === 'bad';
-        const activeTheme = isBadMode ? 'bad' : 'good';
+        const activeTheme = themes.includes(theme) ? theme : 'good';
+        const currentIndex = themes.indexOf(activeTheme);
+        const nextTheme = themes[(currentIndex + 1) % themes.length];
         document.documentElement.dataset.theme = activeTheme;
         applyThemeBrandNames(activeTheme);
         if (themeToggle) {
-            themeToggle.textContent = isBadMode ? 'Bad Mode' : 'Good Mode';
-            themeToggle.setAttribute('aria-pressed', String(isBadMode));
             themeToggle.setAttribute(
                 'aria-label',
-                `Switch to ${isBadMode ? 'Good' : 'Bad'} Mode`
+                `Current mode: ${themeLabels[activeTheme]}. Switch to ${themeLabels[nextTheme]}`
             );
+            themeToggle.textContent = themeLabels[activeTheme];
         }
         try {
-            localStorage.setItem('lokispace-theme', isBadMode ? 'bad' : 'good');
+            localStorage.setItem('lokispace-theme', activeTheme);
         } catch (error) {
             console.warn('LokiSpace could not save the appearance setting.', error);
         }
@@ -73,7 +72,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     setTheme(document.documentElement.dataset.theme);
     themeToggle?.addEventListener('click', () => {
-        setTheme(document.documentElement.dataset.theme === 'bad' ? 'good' : 'bad');
+        const currentIndex = themes.indexOf(document.documentElement.dataset.theme);
+        setTheme(themes[(currentIndex + 1) % themes.length]);
     });
 
     document.querySelectorAll('video.js-video-thumbnail-preview').forEach((preview) => {

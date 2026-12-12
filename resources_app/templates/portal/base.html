@@ -18,7 +18,9 @@
     <script>
         try {
             const savedTheme = localStorage.getItem('lokispace-theme');
-            if (savedTheme === 'bad') document.documentElement.dataset.theme = savedTheme;
+            if (['bad', 'mosh'].includes(savedTheme)) {
+                document.documentElement.dataset.theme = savedTheme;
+            }
         } catch (error) {
             console.warn('LokiSpace could not read the saved appearance setting.', error);
         }

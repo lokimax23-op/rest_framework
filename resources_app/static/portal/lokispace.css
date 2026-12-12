@@ -2223,6 +2223,136 @@ html[data-theme='bad'] {
     color-scheme: dark;
 }
 
+html[data-theme='mosh'] {
+    color-scheme: dark;
+    --void: #080808;
+    --abyss: #101010;
+    --obsidian: #151515;
+    --obsidian-elevated: #202020;
+    --crimson: #e11d2e;
+    --crimson-deep: #8f101b;
+    --ember: #ff6a3d;
+    --violet: #73212a;
+    --cyan-rune: #b7b7b7;
+    --bone: #f2f0ec;
+    --ash: #c1bdb7;
+    --ash-dim: #918b84;
+    --border-hell: rgba(225, 29, 46, 0.48);
+    --border-subtle: rgba(255, 255, 255, 0.14);
+    --glow-crimson: 0 0 24px rgba(225, 29, 46, 0.24);
+    --glow-violet: 0 0 20px rgba(115, 33, 42, 0.18);
+    --font-display: Impact, 'Arial Narrow', sans-serif;
+}
+
+html[data-theme='mosh'] body.lokispace-body {
+    background:
+        radial-gradient(ellipse at 50% 0%, rgba(128, 16, 27, 0.28), transparent 55%),
+        linear-gradient(145deg, #090909, #111 52%, #080808);
+}
+
+html[data-theme='mosh'] body.lokispace-body::before {
+    background-image:
+        linear-gradient(rgba(225, 29, 46, 0.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(225, 29, 46, 0.055) 1px, transparent 1px);
+    background-size: 34px 34px;
+    mask-image: radial-gradient(ellipse at 50% 35%, #000 28%, transparent 88%);
+}
+
+html[data-theme='mosh'] body.lokispace-body::after {
+    background: repeating-linear-gradient(
+        0deg,
+        transparent 0,
+        transparent 3px,
+        rgba(255, 255, 255, 0.035) 4px
+    );
+    opacity: 0.72;
+}
+
+html[data-theme='mosh'] .site-header.loki-navbar {
+    background: rgba(8, 8, 8, 0.94);
+    border-bottom: 2px solid var(--crimson-deep);
+}
+
+html[data-theme='mosh'] .brand-text,
+html[data-theme='mosh'] .glitch-title {
+    background-image: linear-gradient(100deg, #f3f0ed 0%, #e11d2e 54%, #8f101b 100%);
+}
+
+html[data-theme='mosh'] .brand-sigil {
+    border-radius: 4px;
+    background: linear-gradient(135deg, #1d1d1d, #390d12);
+    border-color: var(--crimson);
+}
+
+html[data-theme='mosh'] .demon-panel,
+html[data-theme='mosh'] .stat-box,
+html[data-theme='mosh'] .profile-card,
+html[data-theme='mosh'] .subscription-plan,
+html[data-theme='mosh'] .subscription-action,
+html[data-theme='mosh'] .assignment-panel,
+html[data-theme='mosh'] .empty-state,
+html[data-theme='mosh'] .course-card,
+html[data-theme='mosh'] .resource-item,
+html[data-theme='mosh'] .auth-card,
+html[data-theme='mosh'] .loki-modal-card {
+    background: linear-gradient(150deg, rgba(31, 31, 31, 0.98), rgba(13, 13, 13, 0.98));
+    border-color: rgba(225, 29, 46, 0.35);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), inset 0 1px rgba(255, 255, 255, 0.045);
+}
+
+html[data-theme='mosh'] .demon-panel::before {
+    background: conic-gradient(
+        from var(--sigil-angle),
+        transparent 0deg,
+        rgba(225, 29, 46, 0.72) 55deg,
+        rgba(183, 183, 183, 0.32) 110deg,
+        transparent 210deg
+    );
+}
+
+html[data-theme='mosh'] .nav-link:hover,
+html[data-theme='mosh'] .nav-link.is-active,
+html[data-theme='mosh'] .tag-chip,
+html[data-theme='mosh'] .nav-pill-tag,
+html[data-theme='mosh'] .stat-badge,
+html[data-theme='mosh'] .course-tag,
+html[data-theme='mosh'] .resource-category,
+html[data-theme='mosh'] .badge {
+    color: #fff;
+    background: rgba(143, 16, 27, 0.28);
+    border-color: rgba(225, 29, 46, 0.48);
+}
+
+html[data-theme='mosh'] .theme-toggle,
+html[data-theme='mosh'] .cmd-trigger,
+html[data-theme='mosh'] .ghost-btn,
+html[data-theme='mosh'] .text-button,
+html[data-theme='mosh'] .action-chip-btn,
+html[data-theme='mosh'] .deck-btn {
+    color: #f2f0ec;
+    background: #1b1b1b;
+    border-color: rgba(225, 29, 46, 0.42);
+}
+
+html[data-theme='mosh'] a,
+html[data-theme='mosh'] .eyebrow,
+html[data-theme='mosh'] .text-link,
+html[data-theme='mosh'] .stat-number,
+html[data-theme='mosh'] .subscription-price {
+    color: #ff5964;
+}
+
+html[data-theme='mosh'] a:hover {
+    color: #ff9a87;
+}
+
+html[data-theme='mosh'] input,
+html[data-theme='mosh'] select,
+html[data-theme='mosh'] textarea,
+html[data-theme='mosh'] #commandPaletteInput {
+    color-scheme: dark;
+}
+
 @media (max-width: 960px) {
     html[data-theme='good'] .nav {
         background: rgba(255, 255, 255, 0.98);

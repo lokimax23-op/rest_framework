@@ -186,6 +186,8 @@ class StudentPortalTests(TestCase):
         self.assertEqual(anonymous_response.status_code, 200)
         self.assertContains(anonymous_response, 'class="theme-toggle settings-theme-toggle"')
         self.assertContains(anonymous_response, 'Good Mode')
+        self.assertContains(anonymous_response, 'Mosh')
+        self.assertContains(anonymous_response, 'Current mode: Good Mode')
         self.assertContains(anonymous_response, 'Log in to upload a picture')
 
         force_login_verified(self.client, self.user)
