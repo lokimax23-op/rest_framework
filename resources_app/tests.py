@@ -14,6 +14,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core import mail
 from django.test import TestCase, override_settings
 from django.utils.datastructures import MultiValueDict
+from django.utils.html import escape
 from PIL import Image
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -192,9 +193,11 @@ class StudentPortalTests(TestCase):
         self.assertContains(anonymous_response, 'Current mode: Good Mode')
         for theme_name in (
             'Silver', 'Red', 'Korn', 'Knot', 'Hate', 'Blood', 'Nino',
-            'Good Mode', 'Bad Mode', 'Mosh Mode',
+            'Good Mode', 'Bad Mode', 'Mosh Mode', 'Satanic Mode',
         ):
             self.assertContains(anonymous_response, theme_name)
+        self.assertContains(anonymous_response, 'data-theme-choice="satanic"')
+        self.assertContains(anonymous_response, 'satanic-sigil-layer')
         self.assertContains(anonymous_response, 'Log in to upload a picture')
 
         force_login_verified(self.client, self.user)
@@ -2216,7 +2219,7 @@ class LokiSpaceNexusTests(TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, video.title)
         self.assertContains(page, downloadable_video.download_url)
-        self.assertContains(page, supabase_video.download_url)
+        self.assertContains(page, escape(supabase_video.download_url))
         self.assertEqual(
             supabase_video.download_url,
             (

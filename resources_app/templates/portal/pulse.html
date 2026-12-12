@@ -36,6 +36,7 @@
                 <button class="secondary-btn" type="submit">Filter</button>
             </form>
 
+            <div class="xpulse-timeline">
             {% for post in posts %}
             <article class="demon-panel tilt-card pulse-card reveal-up">
                 <div class="pulse-head">
@@ -97,6 +98,7 @@
             {% empty %}
             <div class="empty-state"><h3>No pulses match that filter</h3></div>
             {% endfor %}
+            </div>
         </div>
 
         <aside class="demon-panel">

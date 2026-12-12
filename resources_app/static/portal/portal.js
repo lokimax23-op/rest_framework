@@ -3,7 +3,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
     const themeToggle = document.querySelector('.theme-toggle');
-    const themes = ['good', 'bad', 'mosh', 'silver', 'red', 'korn', 'knot', 'hate', 'blood', 'nino'];
+    const themeChoices = document.querySelectorAll('.js-select-theme[data-theme-choice]');
+    const themes = [
+        'good',
+        'bad',
+        'mosh',
+        'silver',
+        'red',
+        'korn',
+        'knot',
+        'hate',
+        'blood',
+        'nino',
+        'satanic',
+    ];
     const themeLabels = {
         silver: 'Silver',
         red: 'Red',
@@ -15,6 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
         good: 'Good Mode',
         bad: 'Bad Mode',
         mosh: 'Mosh Mode',
+        satanic: 'Satanic Mode',
     };
     const brandNames = [
         { pattern: /\b(?:HellForge|DevForge)\b/gi, good: 'DevForge', bad: 'HellForge' },
@@ -22,7 +36,10 @@ document.addEventListener('DOMContentLoaded', () => {
         { pattern: /\b(?:BloodBeat|LokiBeat)\b/gi, good: 'LokiBeat', bad: 'BloodBeat' },
     ];
     const applyThemeBrandNames = (theme) => {
-        const labelSet = theme === 'red' || theme === 'bad' ? 'bad' : 'good';
+        const labelSet =
+            ['red', 'bad', 'satanic', 'blood', 'mosh'].includes(theme)
+                ? 'bad'
+                : 'good';
         const replaceNames = (value) => brandNames.reduce(
             (text, brand) => text.replace(brand.pattern, brand[labelSet]),
             value
@@ -67,6 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             document.documentElement.classList.remove('horror-theme');
         }
+        document.documentElement.classList.toggle('satanic-theme', activeTheme === 'satanic');
         applyThemeBrandNames(activeTheme);
         if (themeToggle) {
             themeToggle.setAttribute(
@@ -75,6 +93,11 @@ document.addEventListener('DOMContentLoaded', () => {
             );
             themeToggle.textContent = themeLabels[activeTheme];
         }
+        themeChoices.forEach((choice) => {
+            const selected = choice.dataset.themeChoice === activeTheme;
+            choice.classList.toggle('is-active', selected);
+            choice.setAttribute('aria-pressed', String(selected));
+        });
         try {
             localStorage.setItem('lokispace-theme', activeTheme);
         } catch (error) {
@@ -86,6 +109,11 @@ document.addEventListener('DOMContentLoaded', () => {
     themeToggle?.addEventListener('click', () => {
         const currentIndex = themes.indexOf(document.documentElement.dataset.theme);
         setTheme(themes[(currentIndex + 1) % themes.length]);
+    });
+    themeChoices.forEach((choice) => {
+        choice.addEventListener('click', () => {
+            setTheme(choice.dataset.themeChoice);
+        });
     });
 
     document.querySelectorAll('video.js-video-thumbnail-preview').forEach((preview) => {
@@ -156,15 +184,30 @@ document.addEventListener('DOMContentLoaded', () => {
         resize();
         window.addEventListener('resize', resize);
 
+        const THEME_PARTICLES = {
+            good: ['#6546d7', '#087e9a', '#d66b45'],
+            silver: ['#b8c3cd', '#eef2f5', '#67e8f9'],
+            red: ['#e42336', '#ff4d6d', '#990f1d'],
+            korn: ['#a35ee0', '#cfb3ed', '#bec549'],
+            knot: ['#c86a3f', '#96a1a9', '#d6dcdf'],
+            hate: ['#bec549', '#e8df9b', '#7aff4f'],
+            blood: ['#b0152b', '#ed4e54', '#5e0b19'],
+            nino: ['#cb6636', '#edb16f', '#ff6b2b'],
+            mosh: ['#e11d2e', '#ff6a3d', '#b7b7b7'],
+            satanic: ['#ff002b', '#ff5a00', '#ff1e42', '#990018'],
+        };
+
         const spawnEmber = (x, y, burst = false) => {
-            const palette = ['#ff1e42', '#ff6b2b', '#ff9b54', '#9333ea'];
+            const activeTheme = document.documentElement.dataset.theme || 'good';
+            const palette = THEME_PARTICLES[activeTheme] || ['#ff1e42', '#ff6b2b', '#ff9b54', '#9333ea'];
+            const speedBoost = activeTheme === 'satanic' ? 1.55 : 1;
             return {
                 x: x ?? Math.random() * emberCanvas.width,
                 y: y ?? emberCanvas.height + Math.random() * 60,
-                vx: (Math.random() - 0.5) * (burst ? 2.6 : 0.7),
-                vy: -(Math.random() * (burst ? 2.8 : 1.5) + 0.55),
-                size: Math.random() * (burst ? 3.2 : 2.6) + 0.8,
-                alpha: Math.random() * 0.65 + 0.25,
+                vx: (Math.random() - 0.5) * (burst ? 2.6 : 0.7) * speedBoost,
+                vy: -(Math.random() * (burst ? 2.8 : 1.5) + 0.55) * speedBoost,
+                size: Math.random() * (burst ? 3.2 : 2.6) + (activeTheme === 'satanic' ? 1.2 : 0.8),
+                alpha: Math.random() * 0.65 + (activeTheme === 'satanic' ? 0.35 : 0.25),
                 life: burst ? 48 : 220 + Math.random() * 140,
                 maxLife: burst ? 48 : 300,
                 color: palette[Math.floor(Math.random() * palette.length)],

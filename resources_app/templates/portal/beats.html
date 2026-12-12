@@ -11,6 +11,14 @@
 </section>
 <section class="section">
     <div class="container">
+        <div class="bloodbeat-hero">
+            <div class="bloodbeat-cover-art" aria-hidden="true">♫</div>
+            <div>
+                <p class="eyebrow">Featured Anthology</p>
+                <h2 style="font-family: var(--font-display); margin: 0 0 0.35rem;">LokiSpace OST Rotation</h2>
+                <p class="muted-text" style="margin: 0;">{{ tracks|length }} track{{ tracks|length|pluralize }} ready for instant WebAudio or uploaded stream playback.</p>
+            </div>
+        </div>
         <div class="pulse-actions" style="margin-bottom: 1.5rem;">
             <a class="tag-chip {% if not active_genre %}is-active{% endif %}" href="{% url 'beats_hub' %}">All Genres</a>
             {% for genre in genres %}
@@ -22,6 +30,7 @@
             {% for track in tracks %}
             <article class="demon-panel tilt-card track-card js-track-card reveal-up" data-track-id="{{ track.pk }}">
                 <div class="track-left">
+                    <span class="bloodbeat-track-index">{{ forloop.counter|stringformat:"02d" }}</span>
                     <button
                         class="track-play-btn js-play-track"
                         type="button"

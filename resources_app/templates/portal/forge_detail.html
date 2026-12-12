@@ -27,6 +27,10 @@
 </section>
 <section class="section">
     <div class="container" style="display: grid; gap: 1.5rem;">
+        <div class="hellforge-repo-banner">
+            <span>branch: <strong>main</strong> · release: <strong>{{ repo.version }}</strong></span>
+            <span>clone: <code>git clone https://lokispace.dev/forge/{{ repo.slug }}.git</code></span>
+        </div>
         <article class="demon-panel is-featured">
             <p class="eyebrow">README.md</p>
             <h2 style="font-family: var(--font-display); margin: 0 0 0.75rem;">{{ repo.name }}</h2>

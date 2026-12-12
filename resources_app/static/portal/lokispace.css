@@ -92,6 +92,26 @@ body.lokispace-body::after {
     z-index: 1;
 }
 
+.satanic-sigil-layer {
+    display: none;
+    position: fixed;
+    inset: 0;
+    place-items: center;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.22;
+    overflow: hidden;
+}
+
+.satanic-sigil-layer svg {
+    width: min(82vw, 760px);
+    height: min(82vw, 760px);
+    stroke: #ff002b;
+    fill: none;
+    filter: drop-shadow(0 0 24px rgba(255, 0, 43, 0.75));
+    animation: sigil-spin 64s linear infinite reverse;
+}
+
 .site-header,
 main,
 .site-footer,
@@ -2554,4 +2574,561 @@ html[data-theme='mosh'] #commandPaletteInput {
         border-color: rgba(65, 73, 101, 0.18);
         box-shadow: 0 16px 36px rgba(34, 42, 66, 0.14);
     }
+}
+
+/* ==========================================================================
+   Settings Mode Gallery & Differentiated Pillar Layouts
+   ========================================================================== */
+.mode-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 0.75rem;
+    margin-top: 1.15rem;
+}
+
+.mode-choice-card {
+    display: grid;
+    gap: 0.3rem;
+    text-align: left;
+    padding: 0.75rem 0.85rem;
+    border-radius: 12px;
+    border: 1px solid var(--border-subtle);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--bone);
+    font: inherit;
+    cursor: pointer;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mode-choice-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--crimson);
+}
+
+.mode-choice-card.is-active {
+    border-color: var(--crimson);
+    box-shadow: 0 0 0 2px rgba(255, 30, 66, 0.28), var(--glow-crimson);
+}
+
+.mode-choice-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+    font-weight: 700;
+    font-size: 0.88rem;
+}
+
+.mode-choice-swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.mode-choice-style {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--ash);
+}
+
+/* X-Pulse Twitter Timeline */
+.xpulse-timeline {
+    border: 1px solid var(--border-subtle);
+    border-radius: 18px;
+    overflow: hidden;
+    background: var(--obsidian);
+}
+
+.xpulse-timeline .pulse-card {
+    border-radius: 0;
+    border: 0;
+    border-bottom: 1px solid var(--border-subtle);
+    box-shadow: none;
+}
+
+.xpulse-timeline .pulse-card::before {
+    display: none;
+}
+
+/* DemonTube YouTube Stage Strip */
+.demontube-channel-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    overflow-x: auto;
+    padding-bottom: 0.5rem;
+}
+
+/* HellForge GitHub Header & Code Frame */
+.hellforge-repo-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding: 0.85rem 1.1rem;
+    border-radius: 12px;
+    border: 1px solid var(--border-subtle);
+    background: rgba(0, 0, 0, 0.24);
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    margin-bottom: 1.25rem;
+}
+
+/* BloodBeat Spotify Hero & Tracklist */
+.bloodbeat-hero {
+    display: flex;
+    align-items: flex-end;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    padding: 1.65rem;
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(255, 30, 66, 0.26), rgba(147, 51, 234, 0.18), var(--obsidian));
+    border: 1px solid var(--border-hell);
+    margin-bottom: 1.75rem;
+}
+
+.bloodbeat-cover-art {
+    width: 112px;
+    height: 112px;
+    border-radius: 14px;
+    background: conic-gradient(from 45deg, var(--crimson), var(--violet), var(--ember), var(--crimson));
+    display: grid;
+    place-items: center;
+    font-size: 2.2rem;
+    box-shadow: var(--glow-crimson);
+    flex-shrink: 0;
+}
+
+.bloodbeat-track-index {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    color: var(--ash-dim);
+    width: 24px;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Distinct UI Designs for ALL 11 Modes
+   ========================================================================== */
+
+/* 1. Good Mode: Frosted Nordic Editorial Studio */
+html[data-theme='good'] .demon-panel,
+html[data-theme='good'] .course-card,
+html[data-theme='good'] .stat-box {
+    border-radius: 22px;
+    backdrop-filter: blur(12px);
+}
+
+html[data-theme='good'] .primary-btn {
+    border-radius: 999px;
+    background: linear-gradient(135deg, #6546d7, #087e9a);
+    border-color: transparent;
+    box-shadow: 0 10px 24px rgba(101, 70, 215, 0.22);
+}
+
+/* 2. Bad Mode: Dark Demon Plasma Nexus (rotating conic beams + 3D tilt) */
+html[data-theme='bad'] .demon-panel {
+    border-radius: 18px;
+}
+
+/* 3. Mosh Mode: Brutalist Pit / Heavy Industrial Steel Slabs */
+html[data-theme='mosh'] {
+    --font-display: Impact, 'Arial Narrow', sans-serif;
+}
+
+html[data-theme='mosh'] body.lokispace-body::before {
+    background-image:
+        repeating-linear-gradient(
+            -45deg,
+            rgba(225, 29, 46, 0.05) 0px,
+            rgba(225, 29, 46, 0.05) 2px,
+            transparent 2px,
+            transparent 16px
+        );
+}
+
+html[data-theme='mosh'] .demon-panel,
+html[data-theme='mosh'] .stat-box,
+html[data-theme='mosh'] .course-card,
+html[data-theme='mosh'] .auth-card {
+    border-radius: 2px;
+    border: 2px solid #e11d2e;
+    box-shadow: 6px 6px 0 #8f101b;
+}
+
+html[data-theme='mosh'] .demon-panel:hover {
+    transform: translate(-3px, -3px);
+    box-shadow: 10px 10px 0 #e11d2e;
+}
+
+html[data-theme='mosh'] .primary-btn,
+html[data-theme='mosh'] .secondary-btn,
+html[data-theme='mosh'] .ghost-btn,
+html[data-theme='mosh'] .tag-chip {
+    border-radius: 2px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+html[data-theme='mosh'] h1,
+html[data-theme='mosh'] h2,
+html[data-theme='mosh'] .brand-text {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+/* 4. Silver Mode: Liquid Mercury Cyber-Blade (45-deg chamfered corners + chrome sheen) */
+html[data-theme='silver'] {
+    --font-display: 'Space Grotesk', sans-serif;
+}
+
+html[data-theme='silver'] body.lokispace-body {
+    background:
+        linear-gradient(125deg, rgba(238, 242, 245, 0.06) 0%, transparent 35%, rgba(184, 195, 205, 0.08) 70%, transparent 100%),
+        #090c10;
+}
+
+html[data-theme='silver'] .demon-panel,
+html[data-theme='silver'] .stat-box,
+html[data-theme='silver'] .course-card,
+html[data-theme='silver'] .auth-card {
+    border-radius: 0;
+    clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+    background: linear-gradient(145deg, rgba(38, 46, 56, 0.94), rgba(14, 18, 24, 0.98));
+    border: 1px solid rgba(215, 223, 229, 0.38);
+}
+
+html[data-theme='silver'] .primary-btn {
+    border-radius: 0;
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    background: linear-gradient(135deg, #cfd8e0, #6f7f8c);
+    color: #080b0e;
+    border-color: #eef2f5;
+}
+
+html[data-theme='silver'] .section-heading h2,
+html[data-theme='silver'] .brand-text {
+    letter-spacing: 0.16em;
+    font-weight: 700;
+}
+
+/* 5. Red Mode: Crimson Noir VHS Slasher Cinema (left blood-curtain stripe + vignette) */
+html[data-theme='red'] {
+    --font-display: 'Cinzel', Georgia, serif;
+}
+
+html[data-theme='red'] body.lokispace-body {
+    background:
+        radial-gradient(circle at 50% 18%, rgba(228, 35, 54, 0.24), transparent 52%),
+        #070103;
+    box-shadow: inset 0 0 140px rgba(141, 16, 30, 0.42);
+}
+
+html[data-theme='red'] .demon-panel,
+html[data-theme='red'] .stat-box,
+html[data-theme='red'] .course-card,
+html[data-theme='red'] .auth-card {
+    border-radius: 6px;
+    border: 1px solid rgba(228, 35, 54, 0.28);
+    border-left: 5px solid #e42336;
+    background: linear-gradient(90deg, rgba(44, 6, 12, 0.94), rgba(12, 3, 5, 0.97));
+}
+
+html[data-theme='red'] .primary-btn {
+    background: linear-gradient(90deg, #8d101e, #e42336);
+    border-radius: 4px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* 6. Korn Mode: Twisted Nu-Metal Zine (dashed stitch borders + skewed cards) */
+html[data-theme='korn'] {
+    --font-display: 'Space Grotesk', sans-serif;
+}
+
+html[data-theme='korn'] body.lokispace-body::before {
+    background-image:
+        repeating-linear-gradient(
+            12deg,
+            rgba(163, 94, 224, 0.06) 0px,
+            rgba(163, 94, 224, 0.06) 1px,
+            transparent 1px,
+            transparent 24px
+        );
+}
+
+html[data-theme='korn'] .demon-panel,
+html[data-theme='korn'] .course-card,
+html[data-theme='korn'] .auth-card {
+    border-radius: 4px 18px 4px 18px;
+    border: 2px dashed rgba(163, 94, 224, 0.58);
+    background: linear-gradient(155deg, rgba(28, 15, 42, 0.96), rgba(11, 7, 16, 0.98));
+    transform: skewX(-0.7deg);
+}
+
+html[data-theme='korn'] .demon-panel:nth-child(even) {
+    transform: skewX(0.7deg);
+}
+
+html[data-theme='korn'] .demon-panel:hover {
+    transform: skewX(0deg) translateY(-3px);
+}
+
+html[data-theme='korn'] .primary-btn {
+    border-radius: 4px 14px 4px 14px;
+    background: linear-gradient(135deg, #572a83, #a35ee0);
+    border-style: dashed;
+}
+
+/* 7. Knot Mode: Welded Iron Cage & Barcode Foundry (perforated metal + double frame) */
+html[data-theme='knot'] {
+    --font-display: 'JetBrains Mono', monospace;
+}
+
+html[data-theme='knot'] body.lokispace-body::before {
+    background-image: radial-gradient(rgba(200, 106, 63, 0.14) 1.5px, transparent 1.5px);
+    background-size: 16px 16px;
+}
+
+html[data-theme='knot'] .demon-panel,
+html[data-theme='knot'] .stat-box,
+html[data-theme='knot'] .course-card,
+html[data-theme='knot'] .auth-card {
+    border-radius: 4px;
+    border: 2px solid #525c63;
+    outline: 1px dashed rgba(200, 106, 63, 0.52);
+    outline-offset: -6px;
+    background: linear-gradient(180deg, #1a1e21, #0e1012);
+}
+
+html[data-theme='knot'] .primary-btn {
+    border-radius: 3px;
+    background: linear-gradient(180deg, #c86a3f, #7f3a1c);
+    border: 2px solid #d6dcdf;
+    font-family: var(--font-mono);
+}
+
+/* 8. Hate Mode: Acid Biohazard Terminal (hazard stripe top bars + phosphor glow) */
+html[data-theme='hate'] {
+    --font-display: 'JetBrains Mono', monospace;
+}
+
+html[data-theme='hate'] body.lokispace-body {
+    background:
+        radial-gradient(circle at 80% 10%, rgba(190, 197, 73, 0.16), transparent 45%),
+        #050703;
+}
+
+html[data-theme='hate'] .demon-panel,
+html[data-theme='hate'] .course-card,
+html[data-theme='hate'] .auth-card {
+    border-radius: 8px;
+    border: 1px solid rgba(190, 197, 73, 0.45);
+    border-top: 6px solid #bec549;
+    background: linear-gradient(180deg, rgba(22, 26, 10, 0.96), rgba(8, 10, 5, 0.98));
+    box-shadow: 0 0 24px rgba(190, 197, 73, 0.12);
+}
+
+html[data-theme='hate'] .primary-btn {
+    border-radius: 4px;
+    background: repeating-linear-gradient(-45deg, #bec549 0 10px, #9aa130 10px 20px);
+    color: #080a04;
+    border-color: #e8df9b;
+    font-family: var(--font-mono);
+}
+
+html[data-theme='hate'] .brand-text,
+html[data-theme='hate'] h1,
+html[data-theme='hate'] h2 {
+    text-shadow: 0 0 14px rgba(190, 197, 73, 0.4);
+}
+
+/* 9. Blood Mode: Vampire Cathedral Crypt (gothic arches + arterial inner rim) */
+html[data-theme='blood'] {
+    --font-display: 'Cinzel', Georgia, serif;
+}
+
+html[data-theme='blood'] body.lokispace-body {
+    background:
+        radial-gradient(circle at 50% 0%, rgba(176, 21, 43, 0.3), transparent 55%),
+        #080104;
+}
+
+html[data-theme='blood'] .demon-panel,
+html[data-theme='blood'] .course-card,
+html[data-theme='blood'] .auth-card {
+    border-radius: 30px 30px 8px 8px;
+    border: 1px solid rgba(176, 21, 43, 0.52);
+    box-shadow: inset 0 0 0 1px rgba(237, 78, 84, 0.22), 0 18px 42px rgba(0, 0, 0, 0.72);
+    background: linear-gradient(180deg, rgba(36, 7, 15, 0.95), rgba(10, 2, 5, 0.98));
+}
+
+html[data-theme='blood'] .primary-btn {
+    border-radius: 20px 20px 6px 6px;
+    background: linear-gradient(180deg, #b0152b, #5e0b19);
+    border-color: #ed4e54;
+}
+
+/* 10. Nino Mode: Scorched Copper Forge (molten bronze capsules + furnace shimmer) */
+html[data-theme='nino'] {
+    --font-display: 'Space Grotesk', sans-serif;
+}
+
+html[data-theme='nino'] body.lokispace-body {
+    background:
+        linear-gradient(140deg, rgba(203, 102, 54, 0.16) 0%, transparent 45%, rgba(237, 177, 111, 0.1) 100%),
+        #0f0805;
+}
+
+html[data-theme='nino'] .demon-panel,
+html[data-theme='nino'] .stat-box,
+html[data-theme='nino'] .course-card,
+html[data-theme='nino'] .auth-card {
+    border-radius: 28px;
+    border: 1px solid rgba(203, 102, 54, 0.45);
+    box-shadow: inset 0 1px 0 rgba(237, 177, 111, 0.32), 0 16px 36px rgba(0, 0, 0, 0.6);
+    background: linear-gradient(160deg, rgba(38, 20, 12, 0.94), rgba(14, 8, 5, 0.98));
+}
+
+html[data-theme='nino'] .primary-btn {
+    border-radius: 999px;
+    background: linear-gradient(135deg, #cb6636, #edb16f);
+    color: #160904;
+    border-color: #edb16f;
+}
+
+/* 11. Satanic Mode: 666th Circle Infernal Altar (NEW) */
+html[data-theme='satanic'] {
+    color-scheme: dark;
+    --void: #030002;
+    --abyss: #090105;
+    --obsidian: #110208;
+    --obsidian-elevated: #1c030d;
+    --crimson: #ff002b;
+    --crimson-deep: #7a0014;
+    --ember: #ff5a00;
+    --violet: #520028;
+    --cyan-rune: #ff9966;
+    --bone: #f8e9e4;
+    --ash: #d2aeb6;
+    --ash-dim: #956974;
+    --border-hell: rgba(255, 0, 43, 0.62);
+    --border-subtle: rgba(255, 0, 43, 0.28);
+    --glow-crimson: 0 0 36px rgba(255, 0, 43, 0.48);
+    --glow-violet: 0 0 32px rgba(255, 90, 0, 0.34);
+    --font-display: 'Cinzel Decorative', 'UnifrakturMaguntia', 'Cinzel', serif;
+}
+
+html[data-theme='satanic'] .satanic-sigil-layer {
+    display: grid;
+}
+
+html[data-theme='satanic'] body.lokispace-body {
+    background:
+        radial-gradient(circle at 50% 0%, rgba(255, 0, 43, 0.28), transparent 52%),
+        radial-gradient(circle at 15% 85%, rgba(255, 90, 0, 0.16), transparent 44%),
+        radial-gradient(circle at 85% 85%, rgba(122, 0, 20, 0.28), transparent 44%),
+        #030002;
+    box-shadow: inset 0 0 130px rgba(155, 0, 24, 0.42);
+}
+
+html[data-theme='satanic'] body.lokispace-body::before {
+    background-image:
+        linear-gradient(rgba(255, 0, 43, 0.065) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 0, 43, 0.065) 1px, transparent 1px);
+    background-size: 44px 44px;
+}
+
+html[data-theme='satanic'] .site-header.loki-navbar {
+    background: rgba(6, 0, 3, 0.92);
+    border-bottom: 2px solid #ff002b;
+    box-shadow: 0 10px 40px rgba(255, 0, 43, 0.25);
+}
+
+html[data-theme='satanic'] .brand-text {
+    font-family: 'UnifrakturMaguntia', 'Cinzel Decorative', serif;
+    letter-spacing: 0.08em;
+    font-size: 1.55rem;
+    text-transform: none;
+    background-image: linear-gradient(90deg, #fff0ec 0%, #ff002b 48%, #ff6a00 100%);
+}
+
+html[data-theme='satanic'] .loki-hero h1,
+html[data-theme='satanic'] .page-banner h1 {
+    font-family: 'UnifrakturMaguntia', 'Cinzel Decorative', serif;
+    letter-spacing: 0.03em;
+    text-shadow: 0 0 32px rgba(255, 0, 43, 0.65);
+}
+
+html[data-theme='satanic'] .glitch-title {
+    background-image: linear-gradient(120deg, #fff5f0 0%, #ff002b 52%, #ff5a00 100%);
+}
+
+html[data-theme='satanic'] .demon-panel,
+html[data-theme='satanic'] .stat-box,
+html[data-theme='satanic'] .profile-card,
+html[data-theme='satanic'] .subscription-plan,
+html[data-theme='satanic'] .subscription-action,
+html[data-theme='satanic'] .assignment-panel,
+html[data-theme='satanic'] .empty-state,
+html[data-theme='satanic'] .course-card,
+html[data-theme='satanic'] .resource-item,
+html[data-theme='satanic'] .auth-card,
+html[data-theme='satanic'] .loki-modal-card {
+    border-radius: 2px;
+    clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+    background: linear-gradient(165deg, rgba(24, 3, 10, 0.96), rgba(5, 0, 3, 0.98));
+    border: 1px solid rgba(255, 0, 43, 0.45);
+    box-shadow: inset 0 0 28px rgba(255, 0, 43, 0.12), 0 18px 46px rgba(0, 0, 0, 0.85);
+}
+
+html[data-theme='satanic'] .demon-panel::before {
+    opacity: 0.88;
+    background: conic-gradient(
+        from var(--sigil-angle),
+        transparent 0deg,
+        #ff002b 45deg,
+        #ff5a00 95deg,
+        transparent 165deg,
+        #9c001c 240deg,
+        transparent 320deg
+    );
+}
+
+html[data-theme='satanic'] .primary-btn {
+    border-radius: 2px;
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+    background: linear-gradient(135deg, #7a0014 0%, #ff002b 55%, #ff5a00 100%);
+    border-color: #ff5a00;
+    box-shadow: 0 0 32px rgba(255, 0, 43, 0.62);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+html[data-theme='satanic'] .eyebrow::before {
+    content: '⛧';
+    width: auto;
+    height: auto;
+    background: transparent;
+    box-shadow: none;
+    color: #ff002b;
+    font-size: 0.95rem;
+    text-shadow: 0 0 10px #ff002b;
+}
+
+html[data-theme='satanic'] .bloodbeat-deck {
+    background: rgba(8, 0, 4, 0.95);
+    border-color: rgba(255, 0, 43, 0.62);
+    box-shadow: 0 0 34px rgba(255, 0, 43, 0.35);
+}
+
+html[data-theme='satanic'] .xpulse-timeline,
+html[data-theme='satanic'] .bloodbeat-hero,
+html[data-theme='satanic'] .hellforge-repo-banner {
+    border-color: rgba(255, 0, 43, 0.45);
+    background: rgba(14, 2, 6, 0.94);
 }

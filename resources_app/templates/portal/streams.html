@@ -12,7 +12,7 @@
 <section class="section">
     <div class="container">
         <div class="section-heading-row" style="margin-bottom: 1.5rem;">
-            <div class="pulse-actions">
+            <div class="demontube-channel-bar">
                 <a class="tag-chip {% if not active_category %}is-active{% endif %}" href="{% url 'streams_hub' %}">All Streams</a>
                 {% for category in categories %}
                 <a class="tag-chip {% if active_category == category %}is-active{% endif %}" href="{% url 'streams_hub' %}?category={{ category|urlencode }}">{{ category }}</a>
