@@ -10,7 +10,7 @@ from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Avg, Count, Prefetch, Q
 from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -262,13 +262,94 @@ def student_dashboard(request):
         )
         return redirect('home')
 
-    enrollments = (
+    enrollments = list(
         Enrollment.objects.filter(
             student=profile,
             status__in=(Enrollment.Status.ACTIVE, Enrollment.Status.COMPLETED),
         )
         .select_related('course', 'course__instructor')
     )
+    enrolled_course_ids = [item.course_id for item in enrollments]
+    assignment_totals = dict(
+        CourseAssignment.objects.filter(course_id__in=enrolled_course_ids)
+        .values_list('course_id')
+        .annotate(total=Count('id'))
+    )
+    student_submissions = (
+        AssignmentSubmission.objects.filter(
+            student=profile,
+            assignment__course_id__in=enrolled_course_ids,
+        )
+        .values('assignment__course_id')
+        .annotate(
+            submitted_count=Count('id'),
+            graded_count=Count(
+                'id',
+                filter=Q(status=AssignmentSubmission.Status.GRADED),
+            ),
+            avg_grade=Avg(
+                'grade',
+                filter=Q(status=AssignmentSubmission.Status.GRADED),
+            ),
+        )
+    )
+    submission_map = {
+        row['assignment__course_id']: row for row in student_submissions
+    }
+    total_pending_assignments = 0
+    for item in enrollments:
+        total_assignments = assignment_totals.get(item.course_id, 0)
+        stats = submission_map.get(item.course_id, {})
+        submitted_count = stats.get('submitted_count', 0)
+        graded_count = stats.get('graded_count', 0)
+        pending_count = max(0, total_assignments - submitted_count)
+        total_pending_assignments += pending_count
+        item.total_assignments = total_assignments
+        item.submitted_count = submitted_count
+        item.graded_count = graded_count
+        item.pending_count = pending_count
+        item.average_grade = stats.get('avg_grade')
+        item.progress_percent = (
+            int(round((submitted_count / total_assignments) * 100))
+            if total_assignments
+            else 0
+        )
+
+    instructor_application = InstructorApplication.objects.filter(
+        user=request.user
+    ).first()
+    is_verified_instructor = request.user.is_staff or bool(
+        instructor_application
+        and instructor_application.status
+        == InstructorApplication.Status.APPROVED
+    )
+    taught_courses = []
+    if is_verified_instructor:
+        taught_courses = list(
+            Course.objects.filter(instructor=request.user).annotate(
+                learner_count=Count(
+                    'enrollments',
+                    filter=Q(
+                        enrollments__status__in=(
+                            Enrollment.Status.ACTIVE,
+                            Enrollment.Status.COMPLETED,
+                        )
+                    ),
+                    distinct=True,
+                ),
+                assignment_count=Count('assignments', distinct=True),
+                pending_submissions_count=Count(
+                    'assignments__submissions',
+                    filter=Q(
+                        assignments__submissions__status=(
+                            AssignmentSubmission.Status.SUBMITTED
+                        )
+                    ),
+                    distinct=True,
+                ),
+            )
+        )
+
     user_pulses = PulsePost.objects.filter(author=request.user, parent__isnull=True)[:5]
     starred_repos = request.user.starred_repos.select_related('owner')[:4]
     return render(
@@ -277,6 +358,10 @@ def student_dashboard(request):
         {
             'profile': profile,
             'enrollments': enrollments,
+            'taught_courses': taught_courses,
+            'instructor_application': instructor_application,
+            'is_verified_instructor': is_verified_instructor,
+            'total_pending_assignments': total_pending_assignments,
             'user_pulses': user_pulses,
             'starred_repos': starred_repos,
             'page_title': 'LokiSpace Crypt',
@@ -579,12 +664,50 @@ def course_assignments(request, course_id):
             ),
         )
     )
+    active_enrollments = []
+    if can_manage:
+        active_enrollments = list(
+            Enrollment.objects.filter(
+                course=course,
+                status__in=(
+                    Enrollment.Status.ACTIVE,
+                    Enrollment.Status.COMPLETED,
+                ),
+            )
+            .select_related('student__user')
+            .order_by('status', 'student__user__username')
+        )
+
     assignment_rows = []
+    total_pending_grading = 0
+    total_graded_submissions = 0
+    student_submitted_count = 0
+    student_graded_scores = []
+
     for assignment in assignments:
         submissions = list(assignment.submissions.all())
+        pending_count = sum(
+            1
+            for s in submissions
+            if s.status == AssignmentSubmission.Status.SUBMITTED
+        )
+        graded_count = sum(
+            1
+            for s in submissions
+            if s.status == AssignmentSubmission.Status.GRADED
+        )
+        total_pending_grading += pending_count
+        total_graded_submissions += graded_count
+        missing_students = []
         if can_manage:
             for submission in submissions:
                 submission.grade_form = AssignmentGradeForm(instance=submission)
+            submitted_student_ids = {s.student_id for s in submissions}
+            missing_students = [
+                enrollment.student
+                for enrollment in active_enrollments
+                if enrollment.student_id not in submitted_student_ids
+            ]
         own_submission = next(
             (
                 submission
@@ -593,11 +716,22 @@ def course_assignments(request, course_id):
             ),
             None,
         )
+        if own_submission:
+            student_submitted_count += 1
+            if (
+                own_submission.status == AssignmentSubmission.Status.GRADED
+                and own_submission.grade is not None
+            ):
+                student_graded_scores.append(float(own_submission.grade))
+
         assignment_rows.append(
             {
                 'assignment': assignment,
                 'own_submission': own_submission,
                 'submissions': submissions if can_manage else [],
+                'pending_count': pending_count,
+                'graded_count': graded_count,
+                'missing_students': missing_students,
                 'answer_form': (
                     AssignmentAnswerForm(
                         initial={
@@ -612,12 +746,35 @@ def course_assignments(request, course_id):
             }
         )
 
+    assignment_count = len(assignments)
+    course_summary = {
+        'assignment_count': assignment_count,
+        'enrolled_count': len(active_enrollments),
+        'pending_grading_count': total_pending_grading,
+        'graded_submissions_count': total_graded_submissions,
+        'submitted_count': student_submitted_count,
+        'pending_count': max(0, assignment_count - student_submitted_count),
+        'graded_count': len(student_graded_scores),
+        'average_grade': (
+            round(sum(student_graded_scores) / len(student_graded_scores), 1)
+            if student_graded_scores
+            else None
+        ),
+        'progress_percent': (
+            int(round((student_submitted_count / assignment_count) * 100))
+            if assignment_count
+            else 0
+        ),
+    }
+
     return render(
         request,
         'portal/course_assignments.html',
         {
             'course': course,
             'assignments': assignment_rows,
+            'active_enrollments': active_enrollments,
+            'course_summary': course_summary,
             'can_manage': can_manage,
             'form': form,
             'page_title': f'{course.code} assignments',
@@ -795,6 +952,44 @@ def grade_assignment_submission(
     graded_submission.graded_by = request.user
     graded_submission.save()
     messages.success(request, 'Grade and feedback saved.')
+    return redirect('course_assignments', course_id=course.pk)
+
+
+@login_required
+@require_POST
+def delete_course_assignment(request, course_id, assignment_id):
+    course = get_object_or_404(Course, pk=course_id)
+    if not _can_manage_course_assignments(request.user, course):
+        raise PermissionDenied
+    assignment = get_object_or_404(
+        CourseAssignment,
+        pk=assignment_id,
+        course=course,
+    )
+    assignment_title = assignment.title
+    assignment.delete()
+    messages.success(request, f'Deleted assignment "{assignment_title}".')
+    return redirect('course_assignments', course_id=course.pk)
+
+
+@login_required
+@require_POST
+def complete_course_enrollment(request, course_id, enrollment_id):
+    course = get_object_or_404(Course, pk=course_id)
+    if not _can_manage_course_assignments(request.user, course):
+        raise PermissionDenied
+    enrollment = get_object_or_404(
+        Enrollment,
+        pk=enrollment_id,
+        course=course,
+    )
+    if enrollment.status != Enrollment.Status.COMPLETED:
+        enrollment.status = Enrollment.Status.COMPLETED
+        enrollment.save(update_fields=['status'])
+        messages.success(
+            request,
+            f'Marked {enrollment.student.user.get_full_name() or enrollment.student.user.username} as completed.',
+        )
     return redirect('course_assignments', course_id=course.pk)
 
 

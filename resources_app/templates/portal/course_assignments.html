@@ -9,8 +9,48 @@
     </div>
 </section>
 <section class="section">
+    <div class="container">
+        <div class="course-summary-strip demon-panel">
+            {% if can_manage %}
+            <div class="course-summary-stat">
+                <span class="course-summary-label">Enrolled learners</span>
+                <strong>{{ course_summary.enrolled_count }}</strong>
+            </div>
+            <div class="course-summary-stat">
+                <span class="course-summary-label">Assignments</span>
+                <strong>{{ course_summary.assignment_count }}</strong>
+            </div>
+            <div class="course-summary-stat">
+                <span class="course-summary-label">Awaiting grading</span>
+                <strong>{{ course_summary.pending_grading_count }}</strong>
+            </div>
+            <div class="course-summary-stat">
+                <span class="course-summary-label">Graded submissions</span>
+                <strong>{{ course_summary.graded_submissions_count }}</strong>
+            </div>
+            {% else %}
+            <div class="course-summary-stat">
+                <span class="course-summary-label">Submitted</span>
+                <strong>{{ course_summary.submitted_count }} / {{ course_summary.assignment_count }}</strong>
+            </div>
+            <div class="course-summary-stat">
+                <span class="course-summary-label">Pending</span>
+                <strong>{{ course_summary.pending_count }}</strong>
+            </div>
+            <div class="course-summary-stat">
+                <span class="course-summary-label">Graded</span>
+                <strong>{{ course_summary.graded_count }}</strong>
+            </div>
+            <div class="course-summary-stat">
+                <span class="course-summary-label">Average grade</span>
+                <strong>{% if course_summary.average_grade is not None %}{{ course_summary.average_grade }}%{% else %}—{% endif %}</strong>
+            </div>
+            {% endif %}
+        </div>
+    </div>
     <div class="container assignments-layout">
         {% if can_manage %}
+        <div class="teacher-sidebar-stack">
         <section class="assignment-panel">
             <h2>Create an assignment</h2>
             <form class="portal-form" method="post">
@@ -26,6 +66,28 @@
                 <button class="primary-btn form-submit" type="submit">Create assignment</button>
             </form>
         </section>
+        <section class="assignment-panel">
+            <h2>Enrolled students ({{ active_enrollments|length }})</h2>
+            {% for enrollment in active_enrollments %}
+            <div class="roster-row">
+                <div>
+                    <strong>{{ enrollment.student.user.get_full_name|default:enrollment.student.user.username }}</strong>
+                    <p class="muted-text">@{{ enrollment.student.user.username }} · {{ enrollment.get_status_display }}</p>
+                </div>
+                {% if enrollment.status == 'ACTIVE' %}
+                <form method="post" action="{% url 'complete_course_enrollment' course.pk enrollment.pk %}">
+                    {% csrf_token %}
+                    <button class="ghost-btn" type="submit">Mark completed</button>
+                </form>
+                {% else %}
+                <span class="badge completed">Completed</span>
+                {% endif %}
+            </div>
+            {% empty %}
+            <p class="muted-text">No students enrolled yet.</p>
+            {% endfor %}
+        </section>
+        </div>
         {% endif %}
 
         <section class="assignment-list">
@@ -44,10 +106,26 @@
                         <p class="muted-text">No due date</p>
                         {% endif %}
                     </div>
+                    {% if can_manage %}
+                    <div class="assignment-manage-meta">
+                        <span class="badge submitted">{{ row.pending_count }} pending</span>
+                        <span class="badge graded">{{ row.graded_count }} graded</span>
+                        <form method="post" action="{% url 'delete_course_assignment' course.pk row.assignment.pk %}" onsubmit="return confirm('Delete this assignment and all its submissions?');">
+                            {% csrf_token %}
+                            <button class="ghost-btn danger-btn" type="submit">Delete</button>
+                        </form>
+                    </div>
+                    {% endif %}
                 </div>
                 <div class="assignment-instructions">{{ row.assignment.instructions|linebreaks }}</div>
 
                 {% if can_manage %}
+                    {% if row.missing_students %}
+                    <p class="muted-text">
+                        <strong>Not yet submitted ({{ row.missing_students|length }}):</strong>
+                        {% for student in row.missing_students %}{{ student.user.get_full_name|default:student.user.username }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                    </p>
+                    {% endif %}
                     <h4>Student submissions ({{ row.submissions|length }})</h4>
                     {% for submission in row.submissions %}
                     <div class="submission-card">

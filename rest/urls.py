@@ -121,6 +121,16 @@ urlpatterns = [
         portal_views.grade_assignment_submission,
         name='grade_assignment_submission',
     ),
+    path(
+        'courses/<int:course_id>/assignments/<int:assignment_id>/delete/',
+        portal_views.delete_course_assignment,
+        name='delete_course_assignment',
+    ),
+    path(
+        'courses/<int:course_id>/enrollments/<int:enrollment_id>/complete/',
+        portal_views.complete_course_enrollment,
+        name='complete_course_enrollment',
+    ),
     path('settings/', portal_views.portal_settings, name='settings'),
     path('dashboard/', portal_views.student_dashboard, name='student_dashboard'),
     path(

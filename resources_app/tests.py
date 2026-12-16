@@ -1557,6 +1557,91 @@ class CourseAssignmentTests(TestCase):
         )
         self.assertIsNone(submission.grade)
 
+    def test_student_dashboard_shows_course_progress_and_recent_pulses(self):
+        PulsePost.objects.create(
+            author=self.student,
+            content='Finished my first quest module!',
+            tag='learning',
+        )
+        force_login_verified(self.client, self.student)
+
+        response = self.client.get('/dashboard/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '0/1 submitted')
+        self.assertContains(response, '1 pending')
+        self.assertContains(response, '1 assignment to submit')
+        self.assertContains(response, 'Recent dispatches')
+        self.assertContains(response, 'Finished my first quest module!')
+        self.assertContains(response, 'Apply to teach on LokiSpace')
+
+    def test_teacher_dashboard_shows_teaching_studio_with_pending_counts(self):
+        StudentProfile.objects.create(
+            user=self.instructor,
+            phone='08099990000',
+            gender=StudentProfile.Gender.MALE,
+        )
+        AssignmentSubmission.objects.create(
+            assignment=self.assignment,
+            student=self.profile,
+            answer='Ready for review',
+        )
+        force_login_verified(self.client, self.instructor)
+
+        response = self.client.get('/dashboard/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Teaching Studio')
+        self.assertContains(response, 'Courses you teach')
+        self.assertContains(response, '1 to grade')
+        self.assertContains(response, '1 student')
+        self.assertContains(response, '1 assignment')
+
+    def test_teacher_can_view_roster_complete_enrollment_and_delete_assignment(self):
+        enrollment = Enrollment.objects.get(
+            student=self.profile,
+            course=self.course,
+        )
+        force_login_verified(self.client, self.student)
+        forbidden_complete = self.client.post(
+            f'/courses/{self.course.pk}/enrollments/{enrollment.pk}/complete/'
+        )
+        self.assertEqual(forbidden_complete.status_code, 403)
+        forbidden_delete = self.client.post(
+            f'/courses/{self.course.pk}/assignments/{self.assignment.pk}/delete/'
+        )
+        self.assertEqual(forbidden_delete.status_code, 403)
+
+        force_login_verified(self.client, self.instructor)
+        page_response = self.client.get(
+            f'/courses/{self.course.pk}/assignments/'
+        )
+        self.assertEqual(page_response.status_code, 200)
+        self.assertContains(page_response, 'Enrolled students (1)')
+        self.assertContains(page_response, 'Not yet submitted (1)')
+        self.assertContains(page_response, 'Mark completed')
+
+        complete_response = self.client.post(
+            f'/courses/{self.course.pk}/enrollments/{enrollment.pk}/complete/'
+        )
+        self.assertRedirects(
+            complete_response,
+            f'/courses/{self.course.pk}/assignments/',
+            fetch_redirect_response=False,
+        )
+        enrollment.refresh_from_db()
+        self.assertEqual(enrollment.status, Enrollment.Status.COMPLETED)
+
+        delete_response = self.client.post(
+            f'/courses/{self.course.pk}/assignments/{self.assignment.pk}/delete/'
+        )
+        self.assertRedirects(
+            delete_response,
+            f'/courses/{self.course.pk}/assignments/',
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(
+            CourseAssignment.objects.filter(pk=self.assignment.pk).exists()
+        )
+
 
 class SubscriptionAndGoogleAuthTests(TestCase):
     def setUp(self):
