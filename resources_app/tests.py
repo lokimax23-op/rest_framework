@@ -193,11 +193,11 @@ class StudentPortalTests(TestCase):
         self.assertContains(anonymous_response, 'Current mode: Good Mode')
         for theme_name in (
             'Silver', 'Red', 'Korn', 'Knot', 'Hate', 'Blood', 'Nino',
-            'Good Mode', 'Bad Mode', 'Mosh Mode', 'Satanic Mode',
+            'Good Mode', 'Bad Mode', 'Mosh Mode', 'Loki',
         ):
             self.assertContains(anonymous_response, theme_name)
-        self.assertContains(anonymous_response, 'data-theme-choice="satanic"')
-        self.assertContains(anonymous_response, 'satanic-sigil-layer')
+        self.assertContains(anonymous_response, 'data-theme-choice="loki"')
+        self.assertContains(anonymous_response, 'loki-sigil-layer')
         self.assertContains(anonymous_response, 'Log in to upload a picture')
 
         force_login_verified(self.client, self.user)

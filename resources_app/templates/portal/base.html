@@ -20,13 +20,13 @@
             const savedTheme = localStorage.getItem('lokispace-theme');
             const availableThemes = [
                 'silver', 'red', 'korn', 'knot', 'hate', 'blood', 'nino',
-                'good', 'bad', 'mosh', 'satanic',
+                'good', 'bad', 'mosh', 'loki',
             ];
             const horrorThemes = ['silver', 'red', 'korn', 'knot', 'hate', 'blood', 'nino'];
             if (availableThemes.includes(savedTheme)) {
                 document.documentElement.dataset.theme = savedTheme;
                 document.documentElement.classList.toggle('horror-theme', horrorThemes.includes(savedTheme));
-                document.documentElement.classList.toggle('satanic-theme', savedTheme === 'satanic');
+                document.documentElement.classList.toggle('loki-theme', savedTheme === 'loki');
             }
         } catch (error) {
             console.warn('LokiSpace could not read the saved appearance setting.', error);
@@ -39,7 +39,7 @@
 </head>
 <body class="lokispace-body" data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}">
     <canvas id="demonCanvas" aria-hidden="true"></canvas>
-    <div class="satanic-sigil-layer" aria-hidden="true">
+    <div class="loki-sigil-layer" aria-hidden="true">
         <svg viewBox="0 0 400 400" stroke-width="1.2">
             <circle cx="200" cy="200" r="186" stroke-dasharray="8 6" />
             <circle cx="200" cy="200" r="164" />

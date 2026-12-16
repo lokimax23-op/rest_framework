@@ -92,7 +92,7 @@ body.lokispace-body::after {
     z-index: 1;
 }
 
-.satanic-sigil-layer {
+.loki-sigil-layer {
     display: none;
     position: fixed;
     inset: 0;
@@ -103,7 +103,7 @@ body.lokispace-body::after {
     overflow: hidden;
 }
 
-.satanic-sigil-layer svg {
+.loki-sigil-layer svg {
     width: min(82vw, 760px);
     height: min(82vw, 760px);
     stroke: #ff002b;
@@ -3001,8 +3001,8 @@ html[data-theme='nino'] .primary-btn {
     border-color: #edb16f;
 }
 
-/* 11. Satanic Mode: 666th Circle Infernal Altar (NEW) */
-html[data-theme='satanic'] {
+/* 11. Loki: 666th Circle Infernal Altar (NEW) */
+html[data-theme='loki'] {
     color-scheme: dark;
     --void: #030002;
     --abyss: #090105;
@@ -3023,11 +3023,11 @@ html[data-theme='satanic'] {
     --font-display: 'Cinzel Decorative', 'UnifrakturMaguntia', 'Cinzel', serif;
 }
 
-html[data-theme='satanic'] .satanic-sigil-layer {
+html[data-theme='loki'] .loki-sigil-layer {
     display: grid;
 }
 
-html[data-theme='satanic'] body.lokispace-body {
+html[data-theme='loki'] body.lokispace-body {
     background:
         radial-gradient(circle at 50% 0%, rgba(255, 0, 43, 0.28), transparent 52%),
         radial-gradient(circle at 15% 85%, rgba(255, 90, 0, 0.16), transparent 44%),
@@ -3036,20 +3036,20 @@ html[data-theme='satanic'] body.lokispace-body {
     box-shadow: inset 0 0 130px rgba(155, 0, 24, 0.42);
 }
 
-html[data-theme='satanic'] body.lokispace-body::before {
+html[data-theme='loki'] body.lokispace-body::before {
     background-image:
         linear-gradient(rgba(255, 0, 43, 0.065) 1px, transparent 1px),
         linear-gradient(90deg, rgba(255, 0, 43, 0.065) 1px, transparent 1px);
     background-size: 44px 44px;
 }
 
-html[data-theme='satanic'] .site-header.loki-navbar {
+html[data-theme='loki'] .site-header.loki-navbar {
     background: rgba(6, 0, 3, 0.92);
     border-bottom: 2px solid #ff002b;
     box-shadow: 0 10px 40px rgba(255, 0, 43, 0.25);
 }
 
-html[data-theme='satanic'] .brand-text {
+html[data-theme='loki'] .brand-text {
     font-family: 'UnifrakturMaguntia', 'Cinzel Decorative', serif;
     letter-spacing: 0.08em;
     font-size: 1.55rem;
@@ -3057,28 +3057,28 @@ html[data-theme='satanic'] .brand-text {
     background-image: linear-gradient(90deg, #fff0ec 0%, #ff002b 48%, #ff6a00 100%);
 }
 
-html[data-theme='satanic'] .loki-hero h1,
-html[data-theme='satanic'] .page-banner h1 {
+html[data-theme='loki'] .loki-hero h1,
+html[data-theme='loki'] .page-banner h1 {
     font-family: 'UnifrakturMaguntia', 'Cinzel Decorative', serif;
     letter-spacing: 0.03em;
     text-shadow: 0 0 32px rgba(255, 0, 43, 0.65);
 }
 
-html[data-theme='satanic'] .glitch-title {
+html[data-theme='loki'] .glitch-title {
     background-image: linear-gradient(120deg, #fff5f0 0%, #ff002b 52%, #ff5a00 100%);
 }
 
-html[data-theme='satanic'] .demon-panel,
-html[data-theme='satanic'] .stat-box,
-html[data-theme='satanic'] .profile-card,
-html[data-theme='satanic'] .subscription-plan,
-html[data-theme='satanic'] .subscription-action,
-html[data-theme='satanic'] .assignment-panel,
-html[data-theme='satanic'] .empty-state,
-html[data-theme='satanic'] .course-card,
-html[data-theme='satanic'] .resource-item,
-html[data-theme='satanic'] .auth-card,
-html[data-theme='satanic'] .loki-modal-card {
+html[data-theme='loki'] .demon-panel,
+html[data-theme='loki'] .stat-box,
+html[data-theme='loki'] .profile-card,
+html[data-theme='loki'] .subscription-plan,
+html[data-theme='loki'] .subscription-action,
+html[data-theme='loki'] .assignment-panel,
+html[data-theme='loki'] .empty-state,
+html[data-theme='loki'] .course-card,
+html[data-theme='loki'] .resource-item,
+html[data-theme='loki'] .auth-card,
+html[data-theme='loki'] .loki-modal-card {
     border-radius: 2px;
     clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
     background: linear-gradient(165deg, rgba(24, 3, 10, 0.96), rgba(5, 0, 3, 0.98));
@@ -3086,7 +3086,7 @@ html[data-theme='satanic'] .loki-modal-card {
     box-shadow: inset 0 0 28px rgba(255, 0, 43, 0.12), 0 18px 46px rgba(0, 0, 0, 0.85);
 }
 
-html[data-theme='satanic'] .demon-panel::before {
+html[data-theme='loki'] .demon-panel::before {
     opacity: 0.88;
     background: conic-gradient(
         from var(--sigil-angle),
@@ -3099,7 +3099,7 @@ html[data-theme='satanic'] .demon-panel::before {
     );
 }
 
-html[data-theme='satanic'] .primary-btn {
+html[data-theme='loki'] .primary-btn {
     border-radius: 2px;
     clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
     background: linear-gradient(135deg, #7a0014 0%, #ff002b 55%, #ff5a00 100%);
@@ -3109,7 +3109,7 @@ html[data-theme='satanic'] .primary-btn {
     letter-spacing: 0.08em;
 }
 
-html[data-theme='satanic'] .eyebrow::before {
+html[data-theme='loki'] .eyebrow::before {
     content: '⛧';
     width: auto;
     height: auto;
@@ -3120,15 +3120,15 @@ html[data-theme='satanic'] .eyebrow::before {
     text-shadow: 0 0 10px #ff002b;
 }
 
-html[data-theme='satanic'] .bloodbeat-deck {
+html[data-theme='loki'] .bloodbeat-deck {
     background: rgba(8, 0, 4, 0.95);
     border-color: rgba(255, 0, 43, 0.62);
     box-shadow: 0 0 34px rgba(255, 0, 43, 0.35);
 }
 
-html[data-theme='satanic'] .xpulse-timeline,
-html[data-theme='satanic'] .bloodbeat-hero,
-html[data-theme='satanic'] .hellforge-repo-banner {
+html[data-theme='loki'] .xpulse-timeline,
+html[data-theme='loki'] .bloodbeat-hero,
+html[data-theme='loki'] .hellforge-repo-banner {
     border-color: rgba(255, 0, 43, 0.45);
     background: rgba(14, 2, 6, 0.94);
 }

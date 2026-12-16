@@ -15,7 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'hate',
         'blood',
         'nino',
-        'satanic',
+        'loki',
     ];
     const themeLabels = {
         silver: 'Silver',
@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
         good: 'Good Mode',
         bad: 'Bad Mode',
         mosh: 'Mosh Mode',
-        satanic: 'Satanic Mode',
+        loki: 'Loki',
     };
     const brandNames = [
         { pattern: /\b(?:HellForge|DevForge)\b/gi, good: 'DevForge', bad: 'HellForge' },
@@ -37,7 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ];
     const applyThemeBrandNames = (theme) => {
         const labelSet =
-            ['red', 'bad', 'satanic', 'blood', 'mosh'].includes(theme)
+            ['red', 'bad', 'loki', 'blood', 'mosh'].includes(theme)
                 ? 'bad'
                 : 'good';
         const replaceNames = (value) => brandNames.reduce(
@@ -84,7 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             document.documentElement.classList.remove('horror-theme');
         }
-        document.documentElement.classList.toggle('satanic-theme', activeTheme === 'satanic');
+        document.documentElement.classList.toggle('loki-theme', activeTheme === 'loki');
         applyThemeBrandNames(activeTheme);
         if (themeToggle) {
             themeToggle.setAttribute(
@@ -194,20 +194,20 @@ document.addEventListener('DOMContentLoaded', () => {
             blood: ['#b0152b', '#ed4e54', '#5e0b19'],
             nino: ['#cb6636', '#edb16f', '#ff6b2b'],
             mosh: ['#e11d2e', '#ff6a3d', '#b7b7b7'],
-            satanic: ['#ff002b', '#ff5a00', '#ff1e42', '#990018'],
+            loki: ['#ff002b', '#ff5a00', '#ff1e42', '#990018'],
         };
 
         const spawnEmber = (x, y, burst = false) => {
             const activeTheme = document.documentElement.dataset.theme || 'good';
             const palette = THEME_PARTICLES[activeTheme] || ['#ff1e42', '#ff6b2b', '#ff9b54', '#9333ea'];
-            const speedBoost = activeTheme === 'satanic' ? 1.55 : 1;
+            const speedBoost = activeTheme === 'loki' ? 1.55 : 1;
             return {
                 x: x ?? Math.random() * emberCanvas.width,
                 y: y ?? emberCanvas.height + Math.random() * 60,
                 vx: (Math.random() - 0.5) * (burst ? 2.6 : 0.7) * speedBoost,
                 vy: -(Math.random() * (burst ? 2.8 : 1.5) + 0.55) * speedBoost,
-                size: Math.random() * (burst ? 3.2 : 2.6) + (activeTheme === 'satanic' ? 1.2 : 0.8),
-                alpha: Math.random() * 0.65 + (activeTheme === 'satanic' ? 0.35 : 0.25),
+                size: Math.random() * (burst ? 3.2 : 2.6) + (activeTheme === 'loki' ? 1.2 : 0.8),
+                alpha: Math.random() * 0.65 + (activeTheme === 'loki' ? 0.35 : 0.25),
                 life: burst ? 48 : 220 + Math.random() * 140,
                 maxLife: burst ? 48 : 300,
                 color: palette[Math.floor(Math.random() * palette.length)],
