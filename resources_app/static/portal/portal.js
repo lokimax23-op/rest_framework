@@ -2,6 +2,59 @@ document.addEventListener('DOMContentLoaded', () => {
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
+    const detectDeviceProfile = () => {
+        const ua = navigator.userAgent || '';
+        const isIOS = /iPad|iPhone|iPod/i.test(ua)
+            || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const isAndroid = /Android/i.test(ua);
+        const os = isIOS ? 'ios' : isAndroid ? 'android' : 'desktop';
+
+        const memory = Number(navigator.deviceMemory || 0);
+        const cores = Number(navigator.hardwareConcurrency || 0);
+        const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        const saveData = Boolean(conn && conn.saveData);
+        const slowNet = Boolean(conn && ['slow-2g', '2g'].includes(conn.effectiveType));
+        const dpr = window.devicePixelRatio || 1;
+        const isSmallScreen = window.innerWidth <= 960;
+
+        let tier = 'high';
+        if (
+            saveData
+            || slowNet
+            || (memory > 0 && memory <= 3)
+            || (cores > 0 && cores <= 4 && isSmallScreen)
+            || (isIOS && dpr < 2.5 && Math.min(window.screen.width, window.screen.height) <= 375)
+        ) {
+            tier = 'low';
+        } else if (
+            (memory > 0 && memory <= 4)
+            || (cores > 0 && cores <= 6 && isSmallScreen)
+            || (isAndroid && memory === 0 && dpr <= 2)
+        ) {
+            tier = 'mid';
+        }
+
+        document.documentElement.dataset.os = os;
+        document.documentElement.dataset.deviceTier = tier;
+        return { os, tier, dpr };
+    };
+
+    const deviceProfile = detectDeviceProfile();
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+    const THEME_META_COLORS = {
+        good: '#f4f6fb',
+        bad: '#07050b',
+        mosh: '#0c0c0c',
+        silver: '#0d1117',
+        red: '#0b0305',
+        korn: '#0d0812',
+        knot: '#0d0d0d',
+        hate: '#090b04',
+        blood: '#090204',
+        nino: '#0d0603',
+        loki: '#030002',
+    };
+
     const themeToggle = document.querySelector('.theme-toggle');
     const themeChoices = document.querySelectorAll('.js-select-theme[data-theme-choice]');
     const themes = [
@@ -89,6 +142,9 @@ document.addEventListener('DOMContentLoaded', () => {
             }, 420);
         }
         document.documentElement.dataset.theme = activeTheme;
+        if (themeColorMeta) {
+            themeColorMeta.setAttribute('content', THEME_META_COLORS[activeTheme] || '#07050b');
+        }
         if (['silver', 'red', 'korn', 'knot', 'hate', 'blood', 'nino'].includes(activeTheme)) {
             document.documentElement.classList.add('horror-theme');
         } else {
@@ -187,15 +243,29 @@ document.addEventListener('DOMContentLoaded', () => {
     // 2. Hellfire Ember & Ash Canvas
     const emberCanvas = document.getElementById('demonCanvas');
     if (emberCanvas && !prefersReducedMotion) {
-        const ctx = emberCanvas.getContext('2d');
+        const ctx = emberCanvas.getContext('2d', { alpha: true });
         const embers = [];
         const pointer = { x: -999, y: -999 };
+        const tierConfig = {
+            low: { count: 18, max: 36, dprCap: 1, glowScale: 0, frameInterval: 33 },
+            mid: { count: 32, max: 64, dprCap: 1.5, glowScale: 0.45, frameInterval: 16 },
+            high: { count: 48, max: 120, dprCap: 2, glowScale: 1, frameInterval: 0 },
+        }[deviceProfile.tier];
+
+        let viewportW = window.innerWidth;
+        let viewportH = window.innerHeight;
         const resize = () => {
-            emberCanvas.width = window.innerWidth;
-            emberCanvas.height = window.innerHeight;
+            viewportW = window.innerWidth;
+            viewportH = window.innerHeight;
+            const dpr = Math.min(window.devicePixelRatio || 1, tierConfig.dprCap);
+            emberCanvas.width = Math.floor(viewportW * dpr);
+            emberCanvas.height = Math.floor(viewportH * dpr);
+            emberCanvas.style.width = `${viewportW}px`;
+            emberCanvas.style.height = `${viewportH}px`;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         };
         resize();
-        window.addEventListener('resize', resize);
+        window.addEventListener('resize', resize, { passive: true });
 
         const THEME_PARTICLES = {
             good: ['#6546d7', '#087e9a', '#d66b45'],
@@ -241,23 +311,23 @@ document.addEventListener('DOMContentLoaded', () => {
                     vy = (Math.random() * 1.4 + 0.7) * speedBoost;
                 } else if (motion.dir === 'across') {
                     spawnX = -Math.random() * 60;
-                    spawnY = Math.random() * emberCanvas.height;
+                    spawnY = Math.random() * viewportH;
                     vx = (Math.random() * 1.8 + 0.9) * speedBoost;
                     vy = (Math.random() - 0.5) * 0.4;
                 } else if (motion.dir === 'diagonal') {
-                    spawnX = Math.random() * emberCanvas.width;
-                    spawnY = emberCanvas.height + Math.random() * 40;
+                    spawnX = Math.random() * viewportW;
+                    spawnY = viewportH + Math.random() * 40;
                     vx = (Math.random() > 0.5 ? 1 : -1) * (Math.random() * 1.2 + 0.6) * speedBoost;
                     vy = -(Math.random() * 1.6 + 0.8) * speedBoost;
                 } else if (motion.dir === 'float') {
-                    spawnY = Math.random() * emberCanvas.height;
+                    spawnY = Math.random() * viewportH;
                     vy = (Math.random() - 0.35) * 0.7 * speedBoost;
                 }
             }
 
             return {
-                x: spawnX ?? Math.random() * emberCanvas.width,
-                y: spawnY ?? emberCanvas.height + Math.random() * 60,
+                x: spawnX ?? Math.random() * viewportW,
+                y: spawnY ?? viewportH + Math.random() * 60,
                 vx,
                 vy,
                 angle: Math.random() * Math.PI * 2,
@@ -271,18 +341,19 @@ document.addEventListener('DOMContentLoaded', () => {
         };
 
         triggerThemeBurst = () => {
-            const cx = emberCanvas.width * 0.5;
-            const cy = emberCanvas.height * 0.35;
-            for (let i = 0; i < 20; i++) {
-                if (embers.length < 130) {
+            const cx = viewportW * 0.5;
+            const cy = viewportH * 0.35;
+            const burstCount = deviceProfile.tier === 'low' ? 8 : 20;
+            for (let i = 0; i < burstCount; i++) {
+                if (embers.length < tierConfig.max) {
                     embers.push(spawnEmber(cx + (Math.random() - 0.5) * 140, cy + (Math.random() - 0.5) * 90, true));
                 }
             }
         };
 
-        for (let i = 0; i < 48; i++) {
+        for (let i = 0; i < tierConfig.count; i++) {
             const e = spawnEmber();
-            e.y = Math.random() * emberCanvas.height;
+            e.y = Math.random() * viewportH;
             embers.push(e);
         }
 
@@ -290,17 +361,17 @@ document.addEventListener('DOMContentLoaded', () => {
             if (event.pointerType === 'touch') return;
             pointer.x = event.clientX;
             pointer.y = event.clientY;
-            if (Math.random() < 0.35 && embers.length < 110) {
+            if (Math.random() < 0.35 && embers.length < tierConfig.max) {
                 embers.push(spawnEmber(pointer.x, pointer.y, true));
             }
-        });
+        }, { passive: true });
 
         window.addEventListener(
             'pointerdown',
             (event) => {
-                if (event.pointerType !== 'touch') return;
+                if (event.pointerType !== 'touch' || deviceProfile.tier === 'low') return;
                 for (let i = 0; i < 6; i++) {
-                    if (embers.length < 120) {
+                    if (embers.length < tierConfig.max) {
                         embers.push(spawnEmber(event.clientX, event.clientY, true));
                     }
                 }
@@ -308,10 +379,23 @@ document.addEventListener('DOMContentLoaded', () => {
             { passive: true }
         );
 
-        const tickEmbers = () => {
+        let lastFrameAt = 0;
+        let rafId = null;
+
+        const tickEmbers = (now = 0) => {
+            if (document.hidden) {
+                rafId = null;
+                return;
+            }
+            if (tierConfig.frameInterval && now - lastFrameAt < tierConfig.frameInterval) {
+                rafId = requestAnimationFrame(tickEmbers);
+                return;
+            }
+            lastFrameAt = now;
             const activeTheme = document.documentElement.dataset.theme || 'good';
             const motion = THEME_MOTION[activeTheme] || THEME_MOTION.good;
-            ctx.clearRect(0, 0, emberCanvas.width, emberCanvas.height);
+            const blurAmount = motion.glow * tierConfig.glowScale;
+            ctx.clearRect(0, 0, viewportW, viewportH);
             for (let i = embers.length - 1; i >= 0; i--) {
                 const e = embers[i];
                 if (motion.dir === 'vortex') {
@@ -329,8 +413,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 ctx.globalAlpha = e.alpha * fade;
                 ctx.fillStyle = e.color;
                 ctx.strokeStyle = e.color;
-                ctx.shadowColor = e.color;
-                ctx.shadowBlur = motion.glow;
+                if (blurAmount > 0) {
+                    ctx.shadowColor = e.color;
+                    ctx.shadowBlur = blurAmount;
+                } else {
+                    ctx.shadowBlur = 0;
+                }
 
                 if (motion.shape === 'streak') {
                     ctx.lineWidth = Math.max(1, e.size * 0.55);
@@ -391,18 +479,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const outOfBounds =
                     e.y < -40 ||
-                    e.y > emberCanvas.height + 60 ||
+                    e.y > viewportH + 60 ||
                     e.x < -60 ||
-                    e.x > emberCanvas.width + 60;
+                    e.x > viewportW + 60;
                 if (e.life <= 0 || outOfBounds) {
                     embers[i] = spawnEmber();
                 }
             }
             ctx.globalAlpha = 1;
             ctx.shadowBlur = 0;
-            requestAnimationFrame(tickEmbers);
+            rafId = requestAnimationFrame(tickEmbers);
         };
-        requestAnimationFrame(tickEmbers);
+        rafId = requestAnimationFrame(tickEmbers);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && rafId === null) {
+                rafId = requestAnimationFrame(tickEmbers);
+            }
+        });
     }
 
     // 3. 3D Card Tilt & Pointer Spotlight (Desktop / Fine Pointer)

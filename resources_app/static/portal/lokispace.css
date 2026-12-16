@@ -3831,3 +3831,145 @@ a:focus-visible {
         grid-template-columns: 1fr;
     }
 }
+
+/* ==========================================================================
+   Android & iOS Optimizations (Low-End & High-End Devices)
+   ========================================================================== */
+
+/* iOS Safari & Android Chrome/WebView Base Polish */
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+a,
+button,
+input,
+select,
+textarea,
+.mode-choice-card,
+.stat-box,
+.action-chip-btn {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.site-header.loki-navbar {
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    padding-top: env(safe-area-inset-top, 0px);
+}
+
+.bloodbeat-deck {
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    left: max(14px, env(safe-area-inset-left, 14px));
+    right: max(14px, env(safe-area-inset-right, 14px));
+}
+
+.loki-modal {
+    -webkit-backdrop-filter: blur(12px);
+    padding:
+        max(1rem, env(safe-area-inset-top, 1rem))
+        max(1rem, env(safe-area-inset-right, 1rem))
+        max(1rem, env(safe-area-inset-bottom, 1rem))
+        max(1rem, env(safe-area-inset-left, 1rem));
+}
+
+.loki-modal-card,
+.nav {
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+.demontube-channel-bar {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+
+.demontube-channel-bar::-webkit-scrollbar {
+    display: none;
+}
+
+/* Skip off-screen card layout/paint until scrolled near viewport */
+.course-card,
+.video-card,
+.repo-card,
+.pulse-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 240px;
+}
+
+/* Prevent iOS Safari auto-zoom on form focus & add safe-area bottom clearance */
+@media (pointer: coarse) {
+    input:not([type='checkbox']):not([type='radio']):not([type='range']),
+    select,
+    textarea {
+        font-size: max(16px, 1rem);
+    }
+
+    body.lokispace-body {
+        padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+    }
+}
+
+/* High-End Android (120Hz AMOLED) & iOS (ProMotion) GPU Layer Promotion */
+html[data-device-tier='high'] .site-header.loki-navbar,
+html[data-device-tier='high'] .bloodbeat-deck,
+html[data-device-tier='high'] #demonCanvas {
+    transform: translateZ(0);
+    backface-visibility: hidden;
+}
+
+/* Mid-Range Mobile Tier: Lighter blur & disable continuous border spin */
+html[data-device-tier='mid'] .site-header.loki-navbar,
+html[data-device-tier='mid'] .bloodbeat-deck,
+html[data-device-tier='mid'] .loki-modal {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+html[data-device-tier='mid'] .demon-panel::before {
+    animation: none;
+}
+
+/* Low-End Android & Older iOS Tier: 60fps-first, zero expensive blur/filters */
+html[data-device-tier='low'] .site-header.loki-navbar,
+html[data-device-tier='low'] .bloodbeat-deck,
+html[data-device-tier='low'] .loki-modal,
+html[data-device-tier='low'] .demon-panel,
+html[data-device-tier='low'] .course-card,
+html[data-device-tier='low'] .stat-box {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+html[data-device-tier='low'] .site-header.loki-navbar,
+html[data-device-tier='low'] .bloodbeat-deck {
+    background: rgba(11, 8, 16, 0.96);
+}
+
+html[data-device-tier='low'][data-theme='good'] .site-header.loki-navbar,
+html[data-device-tier='low'][data-theme='good'] .bloodbeat-deck {
+    background: rgba(255, 255, 255, 0.97);
+}
+
+html[data-device-tier='low'] .demon-panel::before,
+html[data-device-tier='low'] .loki-sigil-layer svg,
+html[data-device-tier='low'] .brand-sigil,
+html[data-device-tier='low'] .course-progress-fill,
+html[data-device-tier='low'] body.lokispace-body::before,
+html[data-device-tier='low'] .demon-panel,
+html[data-device-tier='low'] .glitch-title,
+html[data-device-tier='low'] .glitch-title::after {
+    animation: none !important;
+}
+
+html[data-device-tier='low'] .loki-sigil-layer svg {
+    filter: none;
+}
+
+html[data-device-tier='low'] .demon-panel,
+html[data-device-tier='low'] .stat-box,
+html[data-device-tier='low'] .course-card {
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
