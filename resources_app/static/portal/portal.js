@@ -287,12 +287,26 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         window.addEventListener('pointermove', (event) => {
+            if (event.pointerType === 'touch') return;
             pointer.x = event.clientX;
             pointer.y = event.clientY;
             if (Math.random() < 0.35 && embers.length < 110) {
                 embers.push(spawnEmber(pointer.x, pointer.y, true));
             }
         });
+
+        window.addEventListener(
+            'pointerdown',
+            (event) => {
+                if (event.pointerType !== 'touch') return;
+                for (let i = 0; i < 6; i++) {
+                    if (embers.length < 120) {
+                        embers.push(spawnEmber(event.clientX, event.clientY, true));
+                    }
+                }
+            },
+            { passive: true }
+        );
 
         const tickEmbers = () => {
             const activeTheme = document.documentElement.dataset.theme || 'good';
@@ -391,10 +405,12 @@ document.addEventListener('DOMContentLoaded', () => {
         requestAnimationFrame(tickEmbers);
     }
 
-    // 3. 3D Card Tilt & Pointer Spotlight
-    if (!prefersReducedMotion) {
+    // 3. 3D Card Tilt & Pointer Spotlight (Desktop / Fine Pointer)
+    const supportsHoverTilt = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (!prefersReducedMotion && supportsHoverTilt) {
         document.querySelectorAll('.tilt-card').forEach((card) => {
             card.addEventListener('pointermove', (event) => {
+                if (event.pointerType === 'touch') return;
                 const rect = card.getBoundingClientRect();
                 const px = (event.clientX - rect.left) / rect.width;
                 const py = (event.clientY - rect.top) / rect.height;
@@ -410,15 +426,28 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 4. Scroll Reveal Animations
+    // 4. Scroll Reveal Animations & Header Elevation
+    const siteHeader = document.querySelector('.site-header.loki-navbar');
+    if (siteHeader) {
+        const updateHeaderScroll = () => {
+            siteHeader.classList.toggle('is-scrolled', window.scrollY > 18);
+        };
+        updateHeaderScroll();
+        window.addEventListener('scroll', updateHeaderScroll, { passive: true });
+    }
+
     const revealEls = document.querySelectorAll('.reveal-up');
     if ('IntersectionObserver' in window && revealEls.length) {
         const observer = new IntersectionObserver(
             (entries) => {
+                let batchIndex = 0;
                 entries.forEach((entry) => {
                     if (entry.isIntersecting) {
+                        const delay = Math.min(batchIndex * 55, 275);
+                        entry.target.style.transitionDelay = `${delay}ms`;
                         entry.target.classList.add('is-visible');
                         observer.unobserve(entry.target);
+                        batchIndex += 1;
                     }
                 });
             },
