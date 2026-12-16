@@ -74,10 +74,20 @@ document.addEventListener('DOMContentLoaded', () => {
         document.title = replaceNames(document.title);
     };
 
-    const setTheme = (theme) => {
+    let triggerThemeBurst = null;
+
+    const setTheme = (theme, animateSwitch = false) => {
         const activeTheme = themes.includes(theme) ? theme : 'good';
         const currentIndex = themes.indexOf(activeTheme);
         const nextTheme = themes[(currentIndex + 1) % themes.length];
+        if (animateSwitch && !prefersReducedMotion) {
+            document.documentElement.classList.remove('is-theme-switching');
+            void document.documentElement.offsetWidth;
+            document.documentElement.classList.add('is-theme-switching');
+            window.setTimeout(() => {
+                document.documentElement.classList.remove('is-theme-switching');
+            }, 420);
+        }
         document.documentElement.dataset.theme = activeTheme;
         if (['silver', 'red', 'korn', 'knot', 'hate', 'blood', 'nino'].includes(activeTheme)) {
             document.documentElement.classList.add('horror-theme');
@@ -103,16 +113,19 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (error) {
             console.warn('LokiSpace could not save the appearance setting.', error);
         }
+        if (animateSwitch && typeof triggerThemeBurst === 'function') {
+            triggerThemeBurst();
+        }
     };
 
-    setTheme(document.documentElement.dataset.theme);
+    setTheme(document.documentElement.dataset.theme, false);
     themeToggle?.addEventListener('click', () => {
         const currentIndex = themes.indexOf(document.documentElement.dataset.theme);
-        setTheme(themes[(currentIndex + 1) % themes.length]);
+        setTheme(themes[(currentIndex + 1) % themes.length], true);
     });
     themeChoices.forEach((choice) => {
         choice.addEventListener('click', () => {
-            setTheme(choice.dataset.themeChoice);
+            setTheme(choice.dataset.themeChoice, true);
         });
     });
 
@@ -186,6 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const THEME_PARTICLES = {
             good: ['#6546d7', '#087e9a', '#d66b45'],
+            bad: ['#ff1e42', '#9333ea', '#ff6b2b', '#ff9b54'],
             silver: ['#b8c3cd', '#eef2f5', '#67e8f9'],
             red: ['#e42336', '#ff4d6d', '#990f1d'],
             korn: ['#a35ee0', '#cfb3ed', '#bec549'],
@@ -197,21 +211,73 @@ document.addEventListener('DOMContentLoaded', () => {
             loki: ['#ff002b', '#ff5a00', '#ff1e42', '#990018'],
         };
 
+        const THEME_MOTION = {
+            good: { shape: 'orb', dir: 'up', speed: 0.75, drift: 0.35, gravity: 0, glow: 14 },
+            bad: { shape: 'spark', dir: 'up', speed: 1.25, drift: 0.55, gravity: 0, glow: 12 },
+            mosh: { shape: 'shard', dir: 'diagonal', speed: 1.65, drift: 0.9, gravity: 0.015, glow: 6 },
+            silver: { shape: 'streak', dir: 'across', speed: 1.45, drift: 0.12, gravity: 0, glow: 12 },
+            red: { shape: 'drop', dir: 'down', speed: 1.35, drift: 0.08, gravity: 0.02, glow: 8 },
+            korn: { shape: 'square', dir: 'jitter', speed: 1.15, drift: 1.2, gravity: 0, glow: 6 },
+            knot: { shape: 'spark', dir: 'down', speed: 1.1, drift: 0.45, gravity: 0.035, glow: 9 },
+            hate: { shape: 'ring', dir: 'up', speed: 0.95, drift: 0.6, gravity: -0.005, glow: 14 },
+            blood: { shape: 'diamond', dir: 'float', speed: 0.65, drift: 0.45, gravity: 0.006, glow: 12 },
+            nino: { shape: 'orb', dir: 'up', speed: 1.05, drift: 0.3, gravity: -0.01, glow: 15 },
+            loki: { shape: 'rune', dir: 'vortex', speed: 1.6, drift: 0.85, gravity: -0.012, glow: 16 },
+        };
+
         const spawnEmber = (x, y, burst = false) => {
             const activeTheme = document.documentElement.dataset.theme || 'good';
-            const palette = THEME_PARTICLES[activeTheme] || ['#ff1e42', '#ff6b2b', '#ff9b54', '#9333ea'];
-            const speedBoost = activeTheme === 'loki' ? 1.55 : 1;
+            const palette = THEME_PARTICLES[activeTheme] || THEME_PARTICLES.good;
+            const motion = THEME_MOTION[activeTheme] || THEME_MOTION.good;
+            const speedBoost = motion.speed * (burst ? 1.35 : 1);
+            let spawnX = x;
+            let spawnY = y;
+            let vx = (Math.random() - 0.5) * (burst ? 2.8 : 0.8) * speedBoost;
+            let vy = -(Math.random() * (burst ? 2.6 : 1.4) + 0.5) * speedBoost;
+
+            if (!burst) {
+                if (motion.dir === 'down') {
+                    spawnY = -Math.random() * 60;
+                    vy = (Math.random() * 1.4 + 0.7) * speedBoost;
+                } else if (motion.dir === 'across') {
+                    spawnX = -Math.random() * 60;
+                    spawnY = Math.random() * emberCanvas.height;
+                    vx = (Math.random() * 1.8 + 0.9) * speedBoost;
+                    vy = (Math.random() - 0.5) * 0.4;
+                } else if (motion.dir === 'diagonal') {
+                    spawnX = Math.random() * emberCanvas.width;
+                    spawnY = emberCanvas.height + Math.random() * 40;
+                    vx = (Math.random() > 0.5 ? 1 : -1) * (Math.random() * 1.2 + 0.6) * speedBoost;
+                    vy = -(Math.random() * 1.6 + 0.8) * speedBoost;
+                } else if (motion.dir === 'float') {
+                    spawnY = Math.random() * emberCanvas.height;
+                    vy = (Math.random() - 0.35) * 0.7 * speedBoost;
+                }
+            }
+
             return {
-                x: x ?? Math.random() * emberCanvas.width,
-                y: y ?? emberCanvas.height + Math.random() * 60,
-                vx: (Math.random() - 0.5) * (burst ? 2.6 : 0.7) * speedBoost,
-                vy: -(Math.random() * (burst ? 2.8 : 1.5) + 0.55) * speedBoost,
-                size: Math.random() * (burst ? 3.2 : 2.6) + (activeTheme === 'loki' ? 1.2 : 0.8),
-                alpha: Math.random() * 0.65 + (activeTheme === 'loki' ? 0.35 : 0.25),
-                life: burst ? 48 : 220 + Math.random() * 140,
-                maxLife: burst ? 48 : 300,
+                x: spawnX ?? Math.random() * emberCanvas.width,
+                y: spawnY ?? emberCanvas.height + Math.random() * 60,
+                vx,
+                vy,
+                angle: Math.random() * Math.PI * 2,
+                spin: (Math.random() - 0.5) * 0.09,
+                size: Math.random() * (burst ? 3.2 : 2.6) + (activeTheme === 'loki' ? 1.2 : 0.9),
+                alpha: Math.random() * 0.6 + (activeTheme === 'loki' || activeTheme === 'good' ? 0.3 : 0.25),
+                life: burst ? 52 : 220 + Math.random() * 140,
+                maxLife: burst ? 52 : 300,
                 color: palette[Math.floor(Math.random() * palette.length)],
             };
+        };
+
+        triggerThemeBurst = () => {
+            const cx = emberCanvas.width * 0.5;
+            const cy = emberCanvas.height * 0.35;
+            for (let i = 0; i < 20; i++) {
+                if (embers.length < 130) {
+                    embers.push(spawnEmber(cx + (Math.random() - 0.5) * 140, cy + (Math.random() - 0.5) * 90, true));
+                }
+            }
         };
 
         for (let i = 0; i < 48; i++) {
@@ -229,21 +295,92 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         const tickEmbers = () => {
+            const activeTheme = document.documentElement.dataset.theme || 'good';
+            const motion = THEME_MOTION[activeTheme] || THEME_MOTION.good;
             ctx.clearRect(0, 0, emberCanvas.width, emberCanvas.height);
             for (let i = embers.length - 1; i >= 0; i--) {
                 const e = embers[i];
-                e.x += e.vx + Math.sin(e.y * 0.015) * 0.22;
+                if (motion.dir === 'vortex') {
+                    e.x += e.vx + Math.sin(e.y * 0.025 + e.angle) * motion.drift;
+                } else if (motion.dir === 'jitter') {
+                    e.x += e.vx + (Math.random() - 0.5) * motion.drift;
+                } else {
+                    e.x += e.vx + Math.sin(e.y * 0.015) * motion.drift;
+                }
+                e.vy += motion.gravity;
                 e.y += e.vy;
+                e.angle += e.spin;
                 e.life -= 1;
                 const fade = Math.max(0, Math.min(1, e.life / (e.maxLife * 0.35)));
                 ctx.globalAlpha = e.alpha * fade;
                 ctx.fillStyle = e.color;
+                ctx.strokeStyle = e.color;
                 ctx.shadowColor = e.color;
-                ctx.shadowBlur = 10;
-                ctx.beginPath();
-                ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2);
-                ctx.fill();
-                if (e.life <= 0 || e.y < -20) {
+                ctx.shadowBlur = motion.glow;
+
+                if (motion.shape === 'streak') {
+                    ctx.lineWidth = Math.max(1, e.size * 0.55);
+                    ctx.beginPath();
+                    ctx.moveTo(e.x, e.y);
+                    ctx.lineTo(e.x - e.vx * 6, e.y - e.vy * 6);
+                    ctx.stroke();
+                } else if (motion.shape === 'drop') {
+                    ctx.lineWidth = Math.max(1.2, e.size * 0.6);
+                    ctx.beginPath();
+                    ctx.moveTo(e.x, e.y);
+                    ctx.lineTo(e.x, e.y - e.size * 4.2);
+                    ctx.stroke();
+                } else if (motion.shape === 'square') {
+                    ctx.save();
+                    ctx.translate(e.x, e.y);
+                    ctx.rotate(e.angle);
+                    ctx.fillRect(-e.size, -e.size, e.size * 2, e.size * 2);
+                    ctx.restore();
+                } else if (motion.shape === 'shard') {
+                    ctx.save();
+                    ctx.translate(e.x, e.y);
+                    ctx.rotate(e.angle);
+                    ctx.beginPath();
+                    ctx.moveTo(0, -e.size * 1.6);
+                    ctx.lineTo(e.size * 1.1, e.size);
+                    ctx.lineTo(-e.size * 1.1, e.size * 0.6);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                } else if (motion.shape === 'ring') {
+                    ctx.lineWidth = 1.4;
+                    ctx.beginPath();
+                    ctx.arc(e.x, e.y, e.size * 1.35, 0, Math.PI * 2);
+                    ctx.stroke();
+                } else if (motion.shape === 'diamond' || motion.shape === 'rune') {
+                    ctx.save();
+                    ctx.translate(e.x, e.y);
+                    ctx.rotate(e.angle);
+                    ctx.beginPath();
+                    ctx.moveTo(0, -e.size * 1.5);
+                    ctx.lineTo(e.size * 1.1, 0);
+                    ctx.lineTo(0, e.size * 1.5);
+                    ctx.lineTo(-e.size * 1.1, 0);
+                    ctx.closePath();
+                    if (motion.shape === 'rune') {
+                        ctx.lineWidth = 1.2;
+                        ctx.stroke();
+                    } else {
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                const outOfBounds =
+                    e.y < -40 ||
+                    e.y > emberCanvas.height + 60 ||
+                    e.x < -60 ||
+                    e.x > emberCanvas.width + 60;
+                if (e.life <= 0 || outOfBounds) {
                     embers[i] = spawnEmber();
                 }
             }
